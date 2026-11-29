@@ -1,0 +1,109 @@
+# B-Splash
+
+Aplikasi les renang B-Splash: jadwal per coach, absensi QR, dan reschedule.
+Rencana lengkap, aturan bisnis, dan tahapan pengerjaan ada di [PLAN.md](PLAN.md).
+
+**Status:** tahap 0 (fondasi) selesai. Sudah ada skema database, login, peran,
+undangan, dan halaman awal untuk admin, coach, dan orang tua. Jadwal per
+tanggal, absensi QR, reschedule, dan pembayaran belum dibuat.
+
+## Stack
+
+Next.js 16 (App Router) + TypeScript, Tailwind CSS 4 + shadcn/ui, dan Supabase
+(Postgres, Auth, Row Level Security). Development langsung memakai satu project
+Supabase cloud, tanpa Docker.
+
+## Menjalankan dari nol
+
+1. Pasang dependensi: `npm install`.
+2. Salin `.env.local.example` menjadi `.env.local`, lalu isi URL project dan
+   publishable key dari dashboard Supabase.
+3. Hubungkan folder ke project Supabase: `supabase login`, lalu
+   `supabase link --project-ref <project-ref>`.
+4. Terapkan skema: `npm run db:push`.
+5. Buat akses demo, lalu isi data contoh: `npm run demo:setup`, lalu
+   `npm run db:seed`.
+6. Jalankan: `npm run dev`, lalu buka http://localhost:3000.
+
+## Perintah
+
+| Perintah | Fungsi |
+|---|---|
+| `npm run dev` | Server development |
+| `npm run build` | Build produksi |
+| `npm run lint` | ESLint |
+| `npm run typecheck` | Membuat tipe route, lalu `tsc` |
+| `npm run db:push` | Menerapkan migration baru ke Supabase cloud |
+| `npm run db:types` | Membuat ulang `src/lib/database.types.ts` dari skema |
+| `npm run db:seed` | Mengisi data contoh dan akun demo |
+| `npm run demo:setup` | Membuat password dan token demo yang acak |
+| `npm run test:access` | Menguji aturan akses tiap peran lewat API Supabase |
+
+Setelah menulis migration baru di `supabase/migrations`, jalankan
+`npm run db:push` lalu `npm run db:types`.
+
+## Login demo
+
+Selama login Google belum disiapkan, halaman login menampilkan empat akun demo:
+Admin, Coach, Orang tua, dan Akun baru (belum punya peran, untuk mencoba
+undangan).
+
+- Aktif kalau `DEMO_LOGIN_ENABLED=true` di `.env.local`.
+- Password-nya hanya dibaca di server dan tidak pernah dikirim ke browser.
+- Password dan token undangan contoh ada di `supabase/seeds/demo_access.sql`.
+  File itu dibuat oleh `npm run demo:setup` dan tidak di-commit.
+- Link undangan contoh berbentuk `http://localhost:3000/invite/<token>`.
+
+## Menyalakan login Google
+
+1. Di Google Cloud Console, buat OAuth client ID bertipe Web application.
+   Isi Authorized redirect URI dengan
+   `https://<project-ref>.supabase.co/auth/v1/callback`.
+2. Di dashboard Supabase, buka Authentication > Providers > Google, aktifkan,
+   lalu isi Client ID dan Client Secret.
+3. Masih di Authentication, buka URL Configuration. Isi Site URL dengan
+   `http://localhost:3000` dan tambahkan `http://localhost:3000/**` ke daftar
+   Redirect URLs. Tambahkan juga alamat produksi saat sudah ada.
+
+Halaman login mengecek status provider dan menyimpannya beberapa menit. Kalau
+tombol Google belum muncul, tunggu sebentar atau restart `npm run dev`.
+
+## Struktur
+
+```
+src/app/(parent)     Halaman orang tua ("/")
+src/app/coach        Halaman coach
+src/app/admin        Halaman admin
+src/app/login        Login Google dan login demo
+src/app/invite       Menerima undangan
+src/app/auth         Callback login Google
+src/lib/supabase     Klien Supabase untuk browser, server, dan proxy
+src/lib/auth.ts      Akun yang sedang login dan pengecekan peran
+src/lib/actions      Server Action
+src/proxy.ts         Menyegarkan sesi dan mengalihkan yang belum login
+supabase/migrations  Skema, RLS, dan fungsi database
+supabase/seed.sql    Data contoh
+```
+
+## Catatan Next.js 16
+
+Versi ini berbeda dari Next.js yang lebih lama. Dokumennya ikut terpasang di
+`node_modules/next/dist/docs/`.
+
+- **Cache Components aktif.** Komponen yang membaca sesi harus berada di dalam
+  `<Suspense>`. Kerangka halaman dibuat statis, dan hanya bagian yang butuh
+  data akun yang menunggu.
+- **Klien Supabase di server memanggil `connection()`** supaya selalu dirender
+  saat request. Tanpa itu, pembacaan jam di dalam klien auth memicu error
+  prerender.
+- **Middleware sekarang bernama Proxy** dan berada di `src/proxy.ts`.
+
+## Sebelum dipakai dengan data nyata
+
+- Set `DEMO_LOGIN_ENABLED=false` dan hapus akun demo serta undangan contoh.
+- Matikan provider Email di Supabase kalau login hanya lewat Google. Login
+  demo memakai provider itu, jadi sekarang masih menyala.
+- Jangan jalankan `npm run db:seed` atau `npm run test:access`.
+- Berhenti development langsung ke database itu. Pakai Supabase lokal atau
+  project kedua.
+- Pindahkan project Supabase ke organisasi milik B-Splash.

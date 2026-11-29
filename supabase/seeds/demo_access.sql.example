@@ -1,0 +1,106 @@
+-- Akun demo dan undangan contoh.
+--
+-- File ini adalah TEMPLATE. `npm run demo:setup` menyalinnya menjadi
+-- demo_access.sql dengan password dan token acak. Hasil salinan itu tidak
+-- di-commit karena berisi akses ke database.
+--
+-- Jalankan setelah seed.sql. Aman dijalankan berulang.
+-- JANGAN dijalankan di database yang berisi data nyata.
+
+-- 1. Akun demo: login dengan email dan password.
+with demo(id, email, full_name) as (
+  values
+    ('d0000000-0000-4000-8000-000000000001'::uuid, 'demo-admin@bsplash.test', 'Admin Demo'),
+    ('d0000000-0000-4000-8000-000000000002'::uuid, 'demo-coach@bsplash.test', 'Coach Aisyah'),
+    ('d0000000-0000-4000-8000-000000000003'::uuid, 'demo-ortu@bsplash.test', 'Ibu Rina'),
+    ('d0000000-0000-4000-8000-000000000004'::uuid, 'demo-baru@bsplash.test', 'Akun Baru')
+)
+insert into auth.users (
+  instance_id, id, aud, role, email, encrypted_password, email_confirmed_at,
+  raw_app_meta_data, raw_user_meta_data, created_at, updated_at,
+  confirmation_token, recovery_token, email_change, email_change_token_new
+)
+select
+  '00000000-0000-0000-0000-000000000000'::uuid,
+  demo.id,
+  'authenticated',
+  'authenticated',
+  demo.email,
+  extensions.crypt('__DEMO_PASSWORD__', extensions.gen_salt('bf')),
+  now(),
+  '{"provider": "email", "providers": ["email"]}'::jsonb,
+  jsonb_build_object('full_name', demo.full_name),
+  now(),
+  now(),
+  '', '', '', ''
+from demo
+on conflict (id) do update
+  set encrypted_password = excluded.encrypted_password,
+      updated_at = now();
+
+insert into auth.identities (
+  id, user_id, provider_id, provider, identity_data,
+  last_sign_in_at, created_at, updated_at
+)
+select
+  gen_random_uuid(),
+  u.id,
+  u.id::text,
+  'email',
+  jsonb_build_object(
+    'sub', u.id::text,
+    'email', u.email,
+    'email_verified', true,
+    'phone_verified', false
+  ),
+  now(),
+  now(),
+  now()
+from auth.users u
+where u.email in (
+  'demo-admin@bsplash.test',
+  'demo-coach@bsplash.test',
+  'demo-ortu@bsplash.test',
+  'demo-baru@bsplash.test'
+)
+on conflict (provider_id, provider) do nothing;
+
+-- 2. Peran akun demo. "Akun Baru" sengaja tanpa peran, untuk mencoba undangan.
+update public.profiles set role = 'admin'
+where id = 'd0000000-0000-4000-8000-000000000001';
+
+update public.profiles set role = 'coach'
+where id = 'd0000000-0000-4000-8000-000000000002';
+update public.coaches set profile_id = 'd0000000-0000-4000-8000-000000000002'
+where id = md5('bsplash:coach:Coach Aisyah')::uuid;
+
+update public.profiles set role = 'parent'
+where id = 'd0000000-0000-4000-8000-000000000003';
+insert into public.guardians (profile_id, student_id)
+values
+  ('d0000000-0000-4000-8000-000000000003', md5('bsplash:student:Ahmad')::uuid),
+  ('d0000000-0000-4000-8000-000000000003', md5('bsplash:student:Alya')::uuid)
+on conflict do nothing;
+
+-- 3. Undangan contoh. Link-nya: <alamat app>/invite/<token>
+insert into public.invites (id, token, role, coach_id, recipient_name, expires_at)
+values
+  (
+    'e0000000-0000-4000-8000-000000000001', '__INVITE_ADMIN__', 'admin',
+    null, 'Admin B-Splash', now() + interval '60 days'
+  ),
+  (
+    'e0000000-0000-4000-8000-000000000002', '__INVITE_COACH__', 'coach',
+    md5('bsplash:coach:Coach Rizky')::uuid, 'Coach Rizky', now() + interval '60 days'
+  ),
+  (
+    'e0000000-0000-4000-8000-000000000003', '__INVITE_PARENT__', 'parent',
+    null, 'Orang tua Bilal dan Balqis', now() + interval '60 days'
+  )
+on conflict (id) do nothing;
+
+insert into public.invite_students (invite_id, student_id)
+values
+  ('e0000000-0000-4000-8000-000000000003', md5('bsplash:student:Bilal')::uuid),
+  ('e0000000-0000-4000-8000-000000000003', md5('bsplash:student:Balqis')::uuid)
+on conflict do nothing;
