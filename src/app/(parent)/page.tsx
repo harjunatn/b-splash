@@ -11,7 +11,7 @@ import { Badge } from "@/components/ui/badge";
 import { buttonVariants } from "@/components/ui/button";
 import { requireRole } from "@/lib/auth";
 import { formatDateLong, monthRange, todayInJakarta } from "@/lib/dates";
-import { dayName, formatTime, genderLabel } from "@/lib/format";
+import { dayName, formatSessionTime, genderLabel } from "@/lib/format";
 import { createClient } from "@/lib/supabase/server";
 
 export const metadata: Metadata = { title: "Anak saya" };
@@ -120,7 +120,7 @@ async function ChildrenList() {
                         : student.enrollments
                             .map(
                               (e) =>
-                                `${dayName(e.slots.day_of_week)}, ${formatTime(e.slots.start_time)} · ${e.slots.coaches.name}`,
+                                `${dayName(e.slots.day_of_week)}, ${formatSessionTime(e.slots.start_time)} · ${e.slots.coaches.name}`,
                             )
                             .join("; ")}
                     </dd>
@@ -131,7 +131,7 @@ async function ChildrenList() {
                     </dt>
                     <dd className="font-semibold">
                       {next
-                        ? `${formatDateLong(next.session_date)}, ${formatTime(next.start_time)}`
+                        ? `${formatDateLong(next.session_date)}, ${formatSessionTime(next.start_time)}`
                         : "Belum ada pertemuan terjadwal"}
                     </dd>
                   </div>

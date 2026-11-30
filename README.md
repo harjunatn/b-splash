@@ -39,7 +39,7 @@ Supabase cloud, tanpa Docker.
 | `npm run db:types` | Membuat ulang `src/lib/database.types.ts` dari skema |
 | `npm run db:seed` | Mengisi data contoh dan akun demo |
 | `npm run demo:setup` | Membuat password dan token demo yang acak |
-| `npm run test:access` | Menguji 99 aturan akses, jadwal, absensi, reschedule, dan pembayaran lewat API Supabase |
+| `npm run test:access` | Menguji 101 aturan akses, jadwal, absensi, reschedule, dan pembayaran lewat API Supabase |
 
 Setelah menulis migration baru di `supabase/migrations`, jalankan
 `npm run db:push` lalu `npm run db:types`.
@@ -100,6 +100,8 @@ supabase/seed.sql    Data contoh
   berubah.
 - Tanggal 29 ke atas tidak dibuatkan sesi, supaya tiap slot tepat 4 pertemuan
   per bulan.
+- Satu sesi berlangsung satu jam dan selalu mulai tepat di jam (09.00–10.00,
+  10.00–11.00). Database menolak jam di tengah-tengah.
 - "Hari ini" selalu dihitung dalam WIB, baik di database (`private.today()`)
   maupun di aplikasi (`src/lib/dates.ts`).
 
@@ -109,8 +111,8 @@ supabase/seed.sql    Data contoh
   langsung ditahan (booking berstatus `pending`) sampai admin memutuskan.
 - Disetujui: booking asal menjadi `moved` dan kursi yang ditahan menjadi
   `booked`. Ditolak atau dibatalkan: kursi dilepas dan booking asal tetap.
-- Syarat pengajuan: paling lambat sehari sebelum sesi asal, coach segender,
-  masih ada kursi, dan sesi tujuan paling jauh 14 hari setelah sesi asal.
+- Syarat pengajuan: paling lambat sehari sebelum sesi asal, masih ada kursi,
+  dan sesi tujuan paling jauh 14 hari setelah sesi asal. Coach bebas dipilih.
 - Admin bisa membatalkan sesi. Anak yang terjadwal mendapat hak ganti jadwal
   lewat alur yang sama, tanpa batas sehari sebelumnya.
 - Isi `NEXT_PUBLIC_ADMIN_WHATSAPP` supaya tombol "Kabari admin" langsung
@@ -140,10 +142,13 @@ Versi ini berbeda dari Next.js yang lebih lama. Dokumennya ikut terpasang di
   saat request. Tanpa itu, pembacaan jam di dalam klien auth memicu error
   prerender.
 - **Middleware sekarang bernama Proxy** dan berada di `src/proxy.ts`.
-- **Kalau sebuah tombol tiba-tiba gagal saat development** dengan pesan
-  "Terjadi kesalahan", restart `npm run dev`. Ini pernah terjadi setelah
-  Server Action baru ditambahkan ke file aksi yang sudah dimuat. Build
-  produksi tidak terpengaruh.
+- **Kalau halaman atau tombol tiba-tiba gagal saat development** dengan pesan
+  seperti "is not a function" atau "Terjadi kesalahan", restart
+  `npm run dev`. Ini terjadi dua kali, dua-duanya setelah `npm run build`
+  dijalankan saat `npm run dev` masih jalan. Build produksi tidak terpengaruh.
+- **File berakhiran ` 2` di folder `.next`** (misalnya `routes.d 2.ts`) adalah
+  salinan ganda yang membuat `npm run typecheck` gagal. Hapus folder `.next`
+  kalau itu muncul.
 
 ## Deploy ke Vercel
 

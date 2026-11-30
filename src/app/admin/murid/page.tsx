@@ -31,7 +31,7 @@ import {
   setStudentSlot,
 } from "@/lib/actions/admin";
 import { requireRole } from "@/lib/auth";
-import { dayName, formatTime, genderLabel } from "@/lib/format";
+import { dayName, formatSessionTime, genderLabel } from "@/lib/format";
 import { mondayFirst } from "@/lib/schedule";
 import { createClient } from "@/lib/supabase/server";
 
@@ -109,7 +109,7 @@ async function StudentManager({ searchParams }: Pick<Props, "searchParams">) {
       order: mondayFirst(slot.day_of_week),
       time: slot.start_time,
       coach: slot.coaches.name,
-      summary: `${dayName(slot.day_of_week)} ${formatTime(slot.start_time)} · ${slot.coaches.name}`,
+      summary: `${dayName(slot.day_of_week)} ${formatSessionTime(slot.start_time)} · ${slot.coaches.name}`,
       seats: `${slot.enrollments.length}/${slot.capacity}`,
     }))
     .sort(
@@ -195,9 +195,7 @@ async function StudentManager({ searchParams }: Pick<Props, "searchParams">) {
               const currentSlot = slotById.get(currentSlotId);
               const guardianCount = student.guardians.length;
               const choices = slotOptions.filter(
-                (slot) =>
-                  slot.id === currentSlotId ||
-                  (slot.usable && slot.gender === student.gender),
+                (slot) => slot.id === currentSlotId || slot.usable,
               );
 
               return (
@@ -256,7 +254,9 @@ async function StudentManager({ searchParams }: Pick<Props, "searchParams">) {
                                   value={slot.id}
                                   disabled={slot.full && slot.id !== currentSlotId}
                                 >
-                                  {slot.summary} ({slot.seats}
+                                  {slot.summary},{" "}
+                                  {genderLabel(slot.gender).toLowerCase()} (
+                                  {slot.seats}
                                   {slot.full ? ", penuh" : ""})
                                 </Option>
                               ))}
@@ -270,9 +270,8 @@ async function StudentManager({ searchParams }: Pick<Props, "searchParams">) {
                             </FormSubmit>
                           </div>
                           <p className="text-xs text-muted-foreground">
-                            Hanya slot dengan coach{" "}
-                            {genderLabel(student.gender).toLowerCase()} yang
-                            tampil. Perubahan berlaku mulai hari ini.
+                            Coach bebas dipilih. Perubahan berlaku mulai hari
+                            ini.
                           </p>
                         </ActionForm>
                       </ManageSection>

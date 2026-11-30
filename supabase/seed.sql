@@ -34,13 +34,14 @@ from (values
 ) as v(name, gender)
 on conflict (id) do nothing;
 
--- Tiap coach punya 3 slot mingguan: Sabtu 08.00, Sabtu 09.30, Minggu 08.00.
+-- Tiap coach punya 3 slot mingguan: Sabtu 08.00, Sabtu 09.00, Minggu 08.00.
+-- Satu sesi berlangsung satu jam dan selalu mulai tepat di jam.
 insert into public.slots (coach_id, day_of_week, start_time)
 select c.id, s.day_of_week, s.start_time
 from public.coaches c
 cross join (values
   (6, time '08:00'),
-  (6, time '09:30'),
+  (6, time '09:00'),
   (0, time '08:00')
 ) as s(day_of_week, start_time)
 where c.id in (

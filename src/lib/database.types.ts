@@ -664,6 +664,7 @@ export type Database = {
       reschedule_options: {
         Args: { p_booking_id: string }
         Returns: {
+          coach_gender: Database["public"]["Enums"]["gender"]
           coach_name: string
           seats_left: number
           session_date: string

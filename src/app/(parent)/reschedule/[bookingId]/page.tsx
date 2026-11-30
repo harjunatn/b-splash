@@ -17,7 +17,7 @@ import {
 import { requireRole } from "@/lib/auth";
 import { formatDateLong, todayInJakarta } from "@/lib/dates";
 import { adminWhatsApp } from "@/lib/env";
-import { formatTime } from "@/lib/format";
+import { formatSessionTime, genderLabel } from "@/lib/format";
 import { isGuid } from "@/lib/qr";
 import { groupBy } from "@/lib/schedule";
 import { createClient } from "@/lib/supabase/server";
@@ -39,7 +39,7 @@ function sessionLabel(session: {
   start_time: string;
   coaches: { name: string };
 }) {
-  return `${formatDateLong(session.session_date)}, ${formatTime(session.start_time)} (${session.coaches.name})`;
+  return `${formatDateLong(session.session_date)}, ${formatSessionTime(session.start_time)} (${session.coaches.name})`;
 }
 
 async function ReschedulePanel({ params }: Pick<Props, "params">) {
@@ -205,8 +205,9 @@ async function ReschedulePanel({ params }: Pick<Props, "params">) {
         ) : null}
 
         <p className="text-sm text-muted-foreground">
-          Yang tampil hanya sesi dengan coach yang sesuai dan masih punya kursi,
-          sampai 14 hari setelah sesi asal. Pindah jadwal perlu disetujui admin.
+          Coach bebas dipilih. Yang tampil adalah sesi yang masih punya kursi,
+          dari besok sampai 14 hari setelah sesi asal. Pindah jadwal perlu
+          disetujui admin.
         </p>
 
         {error ? (
@@ -235,17 +236,18 @@ async function ReschedulePanel({ params }: Pick<Props, "params">) {
                       >
                         <div className="min-w-0">
                           <p className="font-semibold">
-                            {formatTime(option.start_time)} · {option.coach_name}
+                            {formatSessionTime(option.start_time)} · {option.coach_name}
                           </p>
                           <p className="text-sm text-muted-foreground">
-                            Sisa {option.seats_left} kursi
+                            {genderLabel(option.coach_gender)} · sisa{" "}
+                            {option.seats_left} kursi
                           </p>
                         </div>
                         <ActionForm
                           action={requestReschedule}
                           resetOnSuccess={false}
                           className="shrink-0 text-right"
-                          confirmMessage={`Ajukan pindah ke ${formatDateLong(date)}, ${formatTime(option.start_time)} dengan ${option.coach_name}?`}
+                          confirmMessage={`Ajukan pindah ke ${formatDateLong(date)}, ${formatSessionTime(option.start_time)} dengan ${option.coach_name}?`}
                         >
                           <input type="hidden" name="bookingId" value={booking.id} />
                           <input
@@ -257,7 +259,7 @@ async function ReschedulePanel({ params }: Pick<Props, "params">) {
                             variant="outline"
                             className="h-10"
                             pendingLabel="Mengajukan…"
-                            aria-label={`Pilih ${formatDateLong(date)}, ${formatTime(option.start_time)} dengan ${option.coach_name}`}
+                            aria-label={`Pilih ${formatDateLong(date)}, ${formatSessionTime(option.start_time)} dengan ${option.coach_name}`}
                           >
                             Pilih
                           </FormSubmit>

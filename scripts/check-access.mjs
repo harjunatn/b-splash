@@ -86,12 +86,9 @@ check("admin lihat semua murid", (await count(admin, "students")) === 32, String
 check("admin lihat 3 undangan", (await count(admin, "invites")) === 3, String(await count(admin, "invites")));
 check("admin lihat semua profil", (await count(admin, "profiles")) === 4, String(await count(admin, "profiles")));
 {
-  // Aturan gender dan kapasitas (dibatalkan lagi setelah diuji).
+  // Aturan kapasitas slot.
   const { data: fullSlot } = await admin.from("slots").select("id, coaches!inner(name)").eq("coaches.name", "Coach Aisyah").eq("day_of_week", 6).eq("start_time", "08:00:00").single();
-  const { data: boy } = await admin.from("students").select("id").eq("name", "Zaki").single();
   const { data: girl } = await admin.from("students").select("id").eq("name", "Zahira").single();
-  const r1 = await admin.from("enrollments").insert({ student_id: boy.id, slot_id: fullSlot.id });
-  check("murid laki-laki ditolak di slot coach perempuan", r1.error?.message === "gender_mismatch", r1.error?.message ?? "TANPA ERROR");
   const r2 = await admin.from("enrollments").insert({ student_id: girl.id, slot_id: fullSlot.id });
   check("slot penuh menolak anak ke-6", r2.error?.message === "slot_full", r2.error?.message ?? "TANPA ERROR");
 }
@@ -151,9 +148,11 @@ check("parent bisa baca sesi", (await count(parent, "sessions")) > 0, String(awa
   check("pindah ke slot penuh ditolak", toFull.error?.message === "slot_full", toFull.error?.message ?? "TANPA ERROR");
   check("gagal pindah tidak menghapus slot lama", (await currentSlot(girl.id)) === sunday, String(await currentSlot(girl.id)));
 
-  const wrongGender = await admin.rpc("set_student_slot", { p_student_id: boy.id, p_slot_id: sunday });
-  check("pindah ke coach beda gender ditolak", wrongGender.error?.message === "gender_mismatch", wrongGender.error?.message ?? "TANPA ERROR");
-  check("murid itu tetap di slot lamanya", (await currentSlot(boy.id)) === boy.enrollments[0].slot_id, String(await currentSlot(boy.id)));
+  // Coach bebas dipilih: murid laki-laki boleh masuk ke slot coach perempuan.
+  const crossGender = await admin.rpc("set_student_slot", { p_student_id: boy.id, p_slot_id: sunday });
+  check("murid boleh pindah ke slot coach beda gender", !crossGender.error && (await currentSlot(boy.id)) === sunday, crossGender.error?.message ?? "ok");
+  const boyBack = await admin.rpc("set_student_slot", { p_student_id: boy.id, p_slot_id: boy.enrollments[0].slot_id });
+  check("murid itu bisa kembali ke slot lamanya", !boyBack.error && (await currentSlot(boy.id)) === boy.enrollments[0].slot_id, boyBack.error?.message ?? "ok");
 
   const removed = await admin.rpc("set_student_slot", { p_student_id: girl.id, p_slot_id: null });
   const none = await daysOf(girl.id);
@@ -164,7 +163,7 @@ check("parent bisa baca sesi", (await count(parent, "sessions")) > 0, String(awa
   check("kembali ke slot awal: booking Sabtu pulih", !back.error && restored.saturday === before.total && restored.total === before.total, back.error?.message ?? JSON.stringify(restored));
 
   // Bersihkan riwayat pendaftaran yang dibuat pengujian ini.
-  await admin.from("enrollments").delete().eq("student_id", girl.id).not("end_date", "is", null);
+  await admin.from("enrollments").delete().in("student_id", [girl.id, boy.id]).not("end_date", "is", null);
 }
 
 // --- Absensi (tahap 2) ------------------------------------------------------
@@ -287,18 +286,23 @@ check("parent bisa baca sesi", (await count(parent, "sessions")) > 0, String(awa
 
     // Pilihan sesi pengganti
     const opts = await parent.rpc("reschedule_options", { p_booking_id: alyaB.id });
-    const optSessions = (await admin.from("sessions").select("id, coaches(gender)").in("id", (opts.data ?? []).map((o) => o.session_id))).data ?? [];
-    check("pilihan pengganti: hanya coach segender", opts.data?.length > 0 && optSessions.every((s) => s.coaches.gender === "female"), opts.error?.message ?? `${opts.data.length} pilihan`);
+    const genders = new Set((opts.data ?? []).map((o) => o.coach_gender));
+    check("pilihan pengganti: coach laki-laki dan perempuan sama-sama ada", genders.has("male") && genders.has("female"), opts.error?.message ?? `${opts.data.length} pilihan, gender: ${[...genders].join("/")}`);
     check("pilihan pengganti: besok sampai 14 hari setelah sesi asal", opts.data.every((o) => o.session_date > today && o.session_date <= limit), `${opts.data[0]?.session_date} s.d. ${opts.data.at(-1)?.session_date}`);
     check("pilihan pengganti: semua masih punya kursi", opts.data.every((o) => o.seats_left > 0), String(Math.min(...opts.data.map((o) => o.seats_left))));
     check("pilihan pengganti: bukan sesi anak itu sendiri", !opts.data.some((o) => o.session_id === alyaB.session_id), "ok");
     check("coach tidak bisa melihat pilihan pengganti anak", err(await coach.rpc("reschedule_options", { p_booking_id: alyaB.id })) === "not_allowed", err(await coach.rpc("reschedule_options", { p_booking_id: alyaB.id })));
 
     // Siapa boleh mengajukan, dan aturan sesi tujuan
-    const target = opts.data[0];
+    // Sesi dengan tepat satu kursi tersisa, dipakai juga untuk uji rebutan kursi terakhir.
+    const target = opts.data.find((o) => o.coach_name === "Coach Hana" && o.seats_left === 1) ?? opts.data.find((o) => o.seats_left === 1) ?? opts.data[0];
     check("coach tidak bisa mengajukan reschedule", err(await request(coach, alyaB.id, target.session_id)) === "not_allowed", err(await request(coach, alyaB.id, target.session_id)));
-    check("sesi dengan coach beda gender ditolak", err(await request(parent, ahmadB.id, target.session_id)) === "gender_mismatch", err(await request(parent, ahmadB.id, target.session_id)));
-    const far = (await admin.from("sessions").select("id, coaches!inner(gender)").eq("coaches.gender", "female").gt("session_date", limit).order("session_date").limit(1)).data?.[0];
+    // Coach bebas dipilih: Ahmad boleh mengajukan pindah ke sesi coach perempuan.
+    const zahra = opts.data.find((o) => o.coach_name === "Coach Zahra");
+    const cross = await request(parent, ahmadB.id, zahra.session_id);
+    check("anak boleh mengajukan pindah ke coach beda gender", !cross.error, err(cross));
+    if (!cross.error) await parent.rpc("withdraw_reschedule", { p_request_id: cross.data });
+    const far = (await admin.from("sessions").select("id").gt("session_date", limit).order("session_date").limit(1)).data?.[0];
     if (far) check("sesi lebih dari 14 hari setelah asal ditolak", err(await request(parent, alyaB.id, far.id)) === "target_not_available", err(await request(parent, alyaB.id, far.id)));
 
     // H-1: booking di sesi hari ini tidak bisa dipindah. Sesi yang sama dipakai
@@ -317,7 +321,7 @@ check("parent bisa baca sesi", (await count(parent, "sessions")) > 0, String(awa
     check("scan pada kursi yang belum disetujui: menunggu approval", pendingScan.data?.[0]?.result === "pending_approval", pendingScan.error?.message ?? pendingScan.data?.[0]?.result);
 
     // Kursi terakhir diperebutkan dua pengajuan bersamaan
-    const lastSeat = opts.data.find((o) => o.seats_left === 1);
+    const lastSeat = target.seats_left === 1 ? target : null;
     if (lastSeat) {
       const race = await Promise.all([request(parent, alyaB.id, lastSeat.session_id), request(admin, balqisB.id, lastSeat.session_id)]);
       const wins = race.filter((r) => !r.error);
@@ -390,6 +394,18 @@ check("parent bisa baca sesi", (await count(parent, "sessions")) > 0, String(awa
     for (const id of created) await admin.from("sessions").delete().eq("id", id);
     await admin.from("students").delete().eq("name", "Uji Tahap Tiga");
   }
+}
+
+// --- Sesi satu jam, mulai tepat di jam ----------------------------------------
+{
+  const coachId = (await admin.from("coaches").select("id").eq("name", "Coach Zahra").single()).data.id;
+  const halfHour = await admin.from("slots").insert({ coach_id: coachId, day_of_week: 3, start_time: "09:30" });
+  check("slot yang mulai di tengah jam ditolak", halfHour.error?.code === "23514", halfHour.error?.code ?? "TANPA ERROR");
+  const twoHours = await admin.from("slots").insert({ coach_id: coachId, day_of_week: 3, start_time: "10:00", duration_min: 120 });
+  check("slot dua jam ditolak", twoHours.error?.code === "23514", twoHours.error?.code ?? "TANPA ERROR");
+  const times = (await admin.from("sessions").select("start_time, duration_min")).data ?? [];
+  check("semua sesi satu jam dan mulai tepat di jam", times.length > 0 && times.every((s) => s.start_time.endsWith(":00:00") && s.duration_min === 60), `${times.length} sesi`);
+  await admin.from("slots").delete().eq("coach_id", coachId).eq("day_of_week", 3);
 }
 
 // --- Pembayaran (tahap 4) -----------------------------------------------------

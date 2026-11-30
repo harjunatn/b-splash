@@ -2,7 +2,7 @@ import Link from "next/link";
 import type { ReactNode } from "react";
 import { Panel } from "@/components/page-parts";
 import { Badge } from "@/components/ui/badge";
-import { formatTime } from "@/lib/format";
+import { formatSessionTime } from "@/lib/format";
 
 /** Satu sesi atau slot: jam, judul, jumlah kursi terisi, dan daftar nama murid. */
 export function SessionCard({
@@ -33,7 +33,7 @@ export function SessionCard({
     <Panel className={muted ? "space-y-2 opacity-60" : "space-y-2"}>
       <div className="flex items-center justify-between gap-3">
         <h3 className="min-w-0 font-heading text-base font-semibold">
-          {formatTime(startTime)}
+          {formatSessionTime(startTime)}
           {title ? (
             <span className="font-sans font-normal text-muted-foreground">
               {" "}

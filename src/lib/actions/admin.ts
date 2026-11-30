@@ -32,7 +32,6 @@ const optionalPhone = z
   .transform((v) => (v === "" ? null : v.startsWith("0") ? `62${v.slice(1)}` : v));
 
 const DB_ERRORS: Record<string, string> = {
-  gender_mismatch: "Gender coach harus sama dengan gender murid.",
   slot_full: "Slot ini sudah penuh.",
   session_full_makeup:
     "Ada sesi mendatang di slot ini yang sudah penuh karena anak pengganti.",
@@ -177,7 +176,7 @@ export async function createSlot(formData: FormData): Promise<ActionResult> {
       dayOfWeek: z.coerce.number().int().min(0).max(6),
       startTime: z
         .string()
-        .regex(/^([01]\d|2[0-3]):[0-5]\d$/, "Jam tidak valid."),
+        .regex(/^([01]\d|2[0-3]):00$/, "Sesi harus mulai tepat di jam."),
       capacity: z.coerce
         .number()
         .int()

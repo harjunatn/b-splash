@@ -17,7 +17,7 @@ import {
 import { SessionCard } from "@/components/session-card";
 import { createSlot, setSlotActive } from "@/lib/actions/admin";
 import { requireRole } from "@/lib/auth";
-import { dayName, genderLabel } from "@/lib/format";
+import { dayName, formatSessionTime, genderLabel } from "@/lib/format";
 import { groupBy, mondayFirst } from "@/lib/schedule";
 import { createClient } from "@/lib/supabase/server";
 
@@ -25,6 +25,11 @@ export const metadata: Metadata = { title: "Slot mingguan" };
 
 // Senin sampai Minggu, sebagai nilai day_of_week di database.
 const DAY_CHOICES = [1, 2, 3, 4, 5, 6, 0];
+
+// Sesi selalu mulai tepat di jam. Pilihannya dari 05.00 sampai 20.00.
+const START_HOURS = Array.from({ length: 16 }, (_, index) =>
+  String(index + 5).padStart(2, "0"),
+);
 
 export default function AdminSlotsPage() {
   return (
@@ -104,8 +109,14 @@ async function SlotManager() {
                 ))}
               </Select>
             </Field>
-            <Field label="Jam mulai">
-              <TextInput name="startTime" type="time" required />
+            <Field label="Jam" hint="satu sesi satu jam">
+              <Select name="startTime" required defaultValue="08:00" aria-label="Jam mulai">
+                {START_HOURS.map((hour) => (
+                  <Option key={hour} value={`${hour}:00`}>
+                    {formatSessionTime(`${hour}:00`)}
+                  </Option>
+                ))}
+              </Select>
             </Field>
             <Field label="Kapasitas">
               <TextInput

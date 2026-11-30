@@ -3,7 +3,7 @@
 import { refresh } from "next/cache";
 import type { ActionResult } from "@/lib/action-result";
 import { requireStaff } from "@/lib/auth";
-import { formatTime } from "@/lib/format";
+import { formatSessionTime } from "@/lib/format";
 import { isGuid, parseQrValue, type ScanOutcome } from "@/lib/qr";
 import { createClient } from "@/lib/supabase/server";
 
@@ -72,7 +72,7 @@ export async function checkInByQr(
         title: `${row.student_name} tidak terdaftar di sesi ini`,
         detail:
           row.other_start_time && row.other_coach_name
-            ? `Jadwalnya hari ini pukul ${formatTime(row.other_start_time)} dengan ${row.other_coach_name}.`
+            ? `Jadwalnya hari ini pukul ${formatSessionTime(row.other_start_time)} dengan ${row.other_coach_name}.`
             : "Anak ini tidak punya jadwal di tanggal ini.",
       };
     case "pending_approval":

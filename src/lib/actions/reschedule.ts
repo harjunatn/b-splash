@@ -17,7 +17,6 @@ const RESCHEDULE_ERRORS: Record<string, string> = {
   request_exists: "Masih ada pengajuan yang menunggu untuk pertemuan ini.",
   target_not_found: "Sesi tujuan tidak ditemukan.",
   target_not_available: "Sesi itu sudah tidak bisa dipilih. Pilih sesi lain.",
-  gender_mismatch: "Coach di sesi itu tidak sesuai untuk anak ini.",
   already_in_session: "Anak ini sudah pernah terdaftar di sesi itu.",
   session_full: "Kursi di sesi itu baru saja terisi. Pilih sesi lain.",
   request_not_found: DECIDED,

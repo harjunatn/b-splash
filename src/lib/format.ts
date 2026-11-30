@@ -15,10 +15,14 @@ export function dayName(dayOfWeek: number): string {
   return DAY_NAMES[dayOfWeek] ?? "";
 }
 
-/** "08:00:00" menjadi "08.00". */
-export function formatTime(time: string): string {
-  const [hours = "00", minutes = "00"] = time.split(":");
-  return `${hours}.${minutes}`;
+/**
+ * Jam satu sesi sebagai rentang: "09:00:00" menjadi "09.00–10.00".
+ * Database menjamin tiap sesi berlangsung satu jam dan mulai tepat di jam.
+ */
+export function formatSessionTime(time: string): string {
+  const hour = Number(time.split(":")[0]);
+  const label = (value: number) => `${String(value % 24).padStart(2, "0")}.00`;
+  return `${label(hour)}–${label(hour + 1)}`;
 }
 
 export function genderLabel(gender: Gender): string {

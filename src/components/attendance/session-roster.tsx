@@ -10,7 +10,7 @@ import { checkInManual, undoCheckIn } from "@/lib/actions/attendance";
 import { cancelSession } from "@/lib/actions/reschedule";
 import { requireRole } from "@/lib/auth";
 import { formatClock, formatDateLong, todayInJakarta } from "@/lib/dates";
-import { formatTime } from "@/lib/format";
+import { formatSessionTime } from "@/lib/format";
 import { isGuid } from "@/lib/qr";
 import { createClient } from "@/lib/supabase/server";
 
@@ -73,7 +73,7 @@ export async function SessionRoster({
     .sort((a, b) => a.students.name.localeCompare(b.students.name, "id"));
   const expected = roster.filter((b) => b.status !== "pending").length;
   const present = roster.filter((b) => b.status === "attended").length;
-  const sessionLabel = `${formatDateLong(session.session_date)}, ${formatTime(session.start_time)}`;
+  const sessionLabel = `${formatDateLong(session.session_date)}, ${formatSessionTime(session.start_time)}`;
 
   return (
     <>

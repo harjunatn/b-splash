@@ -13,7 +13,7 @@ import { WaButton } from "@/components/wa-button";
 import { decideReschedule } from "@/lib/actions/reschedule";
 import { requireRole } from "@/lib/auth";
 import { formatDateLong } from "@/lib/dates";
-import { formatTime } from "@/lib/format";
+import { formatSessionTime } from "@/lib/format";
 import { createClient } from "@/lib/supabase/server";
 
 export const metadata: Metadata = { title: "Reschedule" };
@@ -40,7 +40,7 @@ function sessionLabel(session: {
   start_time: string;
   coaches: { name: string };
 }) {
-  return `${formatDateLong(session.session_date)}, ${formatTime(session.start_time)} (${session.coaches.name})`;
+  return `${formatDateLong(session.session_date)}, ${formatSessionTime(session.start_time)} (${session.coaches.name})`;
 }
 
 async function RequestList() {

@@ -32,7 +32,8 @@ Satu akun orang tua bisa punya beberapa anak, dan satu anak bisa punya lebih dar
 - Reschedule paling lambat **H-1**: diajukan sebelum pukul 00.00 pada hari sesi asal.
 - Tidak ada kuota reschedule.
 - Reschedule perlu **approval admin**.
-- Boleh pindah ke coach lain, tapi **gender coach harus sama dengan gender murid**.
+- **Coach bebas dipilih** orang tua, termasuk saat pindah jadwal. Tidak ada aturan gender coach. (Dikoreksi 30 November 2026; sebelumnya gender coach harus sama dengan gender murid.)
+- Satu sesi berlangsung **satu jam** dan selalu mulai tepat di jam: 09.00–10.00, 10.00–11.00. Tidak ada sesi yang mulai di tengah jam.
 - Tidak ada level. Coach menyesuaikan dengan kemampuan tiap anak.
 
 ### Default yang dipakai, belum divalidasi
@@ -73,7 +74,6 @@ QR hanya berisi token acak, bukan nama atau ID anak. Admin bisa membuat ulang to
 
 1. Orang tua memilih pertemuan yang mau dipindah, paling lambat H-1.
 2. App menampilkan sesi pengganti yang memenuhi semua syarat:
-   - coach segender dengan anak,
    - masih ada kursi kosong,
    - tanggalnya antara besok dan 14 hari setelah sesi asal.
 3. Orang tua memilih satu sesi. Kursinya langsung **ditahan** dengan status menunggu.
@@ -154,7 +154,7 @@ Operasi yang rawan bentrok dibuat sebagai Postgres function dan dipanggil lewat 
 |---|---|
 | `sync_schedule(from, until)` | Membuat sesi dari slot, membuat booking dari enrollment, dan menghapus booking mendatang yang pendaftarannya sudah tidak berlaku. Aman dijalankan berulang. Berjalan harian lewat `pg_cron` dan tiap kali slot, pendaftaran, atau status murid berubah. |
 | `refresh_schedule()` | Khusus admin. Menjalankan `sync_schedule` dari tombol "Perbarui jadwal". |
-| `set_student_slot(student, slot)` | Khusus admin. Memindahkan murid ke slot tetap lain dalam satu transaksi. Kalau slot tujuan penuh atau gender coach tidak cocok, slot lama tetap berlaku. |
+| `set_student_slot(student, slot)` | Khusus admin. Memindahkan murid ke slot tetap lain dalam satu transaksi. Kalau slot tujuan penuh, slot lama tetap berlaku. |
 | `reschedule_options(booking)` | Daftar sesi pengganti yang boleh dipilih beserta sisa kursinya. Orang tua tidak bisa membaca booking anak lain, jadi hitungannya dilakukan di sini. |
 | `request_reschedule(booking, target_session)` | Memeriksa semua syarat, lalu menahan kursi. Baris sesi tujuan dikunci supaya kursi terakhir hanya didapat satu anak. |
 | `decide_reschedule(request, approve, note)` | Khusus admin. Menyetujui (booking asal jadi `moved`, kursi yang ditahan jadi `booked`) atau menolak (kursi dilepas). |
@@ -225,7 +225,7 @@ Warna diambil dari logo B-Splash. Nilainya perkiraan dari foto, ganti kalau B-Sp
 | **0. Fondasi** | Scaffold project, tema, project Supabase cloud, skema dan seed demo, login Google, peran, undangan | Tiga peran bisa login dan melihat halaman masing-masing |
 | **1. Jadwal** | Admin mengelola coach, murid, slot, enrollment. Sesi dibuat otomatis. Orang tua dan coach melihat jadwal | Jadwal sebulan tampil benar untuk ketiga peran |
 | **2. Absensi QR** | Kartu QR anak, scan oleh coach, absen manual, riwayat dan rekap | Scan dari HP mencatat hadir, dan muncul di riwayat orang tua |
-| **3. Reschedule** | Pengajuan, penahanan kursi, approval admin, pembatalan sesi, tombol WA | Kursi terakhir tidak bisa diambil dua anak sekaligus, dan aturan gender serta H-1 ditegakkan |
+| **3. Reschedule** | Pengajuan, penahanan kursi, approval admin, pembatalan sesi, tombol WA | Kursi terakhir tidak bisa diambil dua anak sekaligus, dan aturan H-1 ditegakkan |
 | **4. Pembayaran dan perapian** | Status lunas, dashboard admin, export CSV, PWA, deploy demo | Demo online siap dipresentasikan ke B-Splash |
 
 Setelah tahap 4: presentasi ke B-Splash, validasi aturan, lalu revisi.
@@ -234,7 +234,7 @@ Setelah tahap 4: presentasi ke B-Splash, validasi aturan, lalu revisi.
 
 - Project Next.js 16 dengan tema B-Splash dan shadcn/ui.
 - Semua tabel di bagian 6 sudah ada di Supabase, lengkap dengan RLS per peran. Fungsi database yang sudah ada baru `invite_preview` dan `claim_invite`; sisanya dibuat di tahapnya masing-masing.
-- Aturan gender dan kapasitas slot sudah ditegakkan database saat anak didaftarkan ke slot tetap.
+- Aturan kapasitas slot sudah ditegakkan database saat anak didaftarkan ke slot tetap.
 - Login demo, alur undangan, dan halaman awal tiga peran sudah berjalan.
 - Login Google sudah ada kodenya, tapi belum bisa dicoba sampai provider Google diaktifkan di dashboard Supabase.
 - `npm run test:access` menguji 27 aturan akses lewat API Supabase.
@@ -270,7 +270,7 @@ Yang belum teruji di tahap 2:
 
 ### Hasil tahap 3 (selesai 30 November 2026)
 
-- Orang tua bisa mengajukan pindah jadwal dari halaman Jadwal. Yang tampil hanya sesi dengan coach segender, masih punya kursi, dari besok sampai 14 hari setelah sesi asal.
+- Orang tua bisa mengajukan pindah jadwal dari halaman Jadwal. Yang tampil adalah sesi yang masih punya kursi, dari besok sampai 14 hari setelah sesi asal.
 - Kursi di sesi tujuan langsung ditahan. Dua pengajuan untuk kursi terakhir diproses bergantian, jadi hanya satu yang mendapatkannya.
 - Admin menyetujui atau menolak di halaman Reschedule, dengan catatan opsional. Orang tua bisa membatalkan pengajuan selama masih menunggu.
 - Admin bisa membatalkan sesi dengan alasan. Anak yang terjadwal mendapat hak ganti jadwal tanpa batas H-1, satu kali, sampai 14 hari setelah sesi itu.
@@ -296,13 +296,21 @@ Batasan yang perlu diketahui:
 - `vercel.json` mengarahkan server aplikasi ke Tokyo, dekat dengan database.
 - `npm run test:access` sekarang menguji 99 aturan.
 
+### Koreksi aturan (30 November 2026)
+
+Dua aturan dikoreksi setelah tahap 4 selesai:
+
+- **Aturan gender coach dihapus.** Coach bebas dipilih, baik untuk slot tetap maupun saat pindah jadwal. Gender coach dan murid tetap disimpan dan ditampilkan sebagai informasi.
+- **Satu sesi satu jam, mulai tepat di jam.** Database menolak slot atau sesi yang mulai di tengah jam atau berdurasi selain 60 menit. Form slot memilih jam dari daftar, dan semua jam tampil sebagai rentang seperti 09.00–10.00. Slot contoh pukul 09.30 digeser ke 09.00.
+- `npm run test:access` sekarang menguji 101 aturan.
+
 Yang belum ada atau belum teruji:
 
 - Deploy ke Vercel dikerjakan pemilik project dan belum selesai saat catatan ini ditulis.
 - Pemasangan ke layar utama belum dicoba di HP sungguhan.
 - Tidak ada mode offline. Aplikasi tetap butuh internet.
 
-Pengujian difokuskan ke function database (kapasitas, gender, H-1, batas 14 hari) terhadap project Supabase development, ditambah tes end-to-end untuk tiga alur utama: absensi, reschedule, dan approval.
+Pengujian difokuskan ke function database (kapasitas, H-1, batas 14 hari, sesi satu jam) terhadap project Supabase development, ditambah tes end-to-end untuk tiga alur utama: absensi, reschedule, dan approval.
 
 ## 10. Di luar cakupan versi pertama
 
@@ -368,7 +376,7 @@ Ada link pendaftaran murid baru di aplikasi, menggantikan Google Form yang dipak
 Arah yang sudah disepakati (30 November 2026):
 
 - Jalur undangan dari admin tetap dipakai untuk murid yang sudah terdaftar di B-Splash. Registrasi mandiri hanya untuk murid baru.
-- Registrasi mandiri tidak langsung membuat data murid. Pendaftaran disimpan di tabel tersendiri dengan status "menunggu", lalu admin menyetujui atau menolak. Persetujuan admin tetap perlu karena kapasitas slot, aturan gender coach, dan pembayaran.
+- Registrasi mandiri tidak langsung membuat data murid. Pendaftaran disimpan di tabel tersendiri dengan status "menunggu", lalu admin menyetujui atau menolak. Persetujuan admin tetap perlu karena kapasitas slot dan pembayaran.
 - Pendaftar login dengan Google dulu, baru mengisi form. Setelah disetujui, akunnya langsung terhubung ke data anak tanpa link undangan.
 - Halaman "akun belum terhubung" menjadi tempat mengisi pendaftaran dan melihat statusnya.
 - Saat meninjau, admin bisa memilih "hubungkan ke murid yang sudah ada" supaya anak tidak terdaftar dua kali. Aplikasi menandai pendaftaran yang nama atau nomor WA-nya mirip dengan data yang ada.

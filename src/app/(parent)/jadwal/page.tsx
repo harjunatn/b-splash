@@ -10,7 +10,7 @@ import {
 import { Badge } from "@/components/ui/badge";
 import { requireRole } from "@/lib/auth";
 import { addDays, formatDateLong, todayInJakarta } from "@/lib/dates";
-import { formatTime } from "@/lib/format";
+import { formatSessionTime } from "@/lib/format";
 import { groupBy } from "@/lib/schedule";
 import { createClient } from "@/lib/supabase/server";
 
@@ -102,7 +102,7 @@ async function UpcomingBookings() {
                       <p className="font-semibold">{booking.students.name}</p>
                       <p className="text-sm text-muted-foreground">
                         {formatDateLong(booking.sessions.session_date)},{" "}
-                        {formatTime(booking.sessions.start_time)}
+                        {formatSessionTime(booking.sessions.start_time)}
                         {booking.sessions.cancel_reason
                           ? ` · ${booking.sessions.cancel_reason}`
                           : ""}
@@ -163,7 +163,7 @@ async function UpcomingBookings() {
                         <div className="min-w-0">
                           <p className="font-semibold">{booking.students.name}</p>
                           <p className="text-sm text-muted-foreground">
-                            {formatTime(session.start_time)} ·{" "}
+                            {formatSessionTime(session.start_time)} ·{" "}
                             {session.coaches.name}
                           </p>
                         </div>

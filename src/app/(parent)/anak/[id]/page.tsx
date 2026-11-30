@@ -8,7 +8,7 @@ import { PrintButton } from "@/components/print-button";
 import { Badge } from "@/components/ui/badge";
 import { requireRole } from "@/lib/auth";
 import { formatDateLong, todayInJakarta } from "@/lib/dates";
-import { formatTime } from "@/lib/format";
+import { formatSessionTime } from "@/lib/format";
 import { isGuid, qrValue } from "@/lib/qr";
 import type { BookingStatus } from "@/lib/schedule";
 import { createClient } from "@/lib/supabase/server";
@@ -152,7 +152,7 @@ async function ChildCard({ params }: Pick<Props, "params">) {
                           {formatDateLong(row.sessions.session_date)}
                         </p>
                         <p className="text-sm text-muted-foreground">
-                          {formatTime(row.sessions.start_time)} ·{" "}
+                          {formatSessionTime(row.sessions.start_time)} ·{" "}
                           {row.sessions.coaches.name}
                         </p>
                       </div>
