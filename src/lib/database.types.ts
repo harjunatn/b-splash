@@ -601,6 +601,27 @@ export type Database = {
       [_ in never]: never
     }
     Functions: {
+      attendance_recap: {
+        Args: { p_from: string; p_to: string }
+        Returns: {
+          attended: number
+          missed: number
+          student_id: string
+          student_name: string
+          unmarked: number
+        }[]
+      }
+      check_in: {
+        Args: { p_qr_token: string; p_session_id: string }
+        Returns: {
+          booking_id: string
+          other_coach_name: string
+          other_start_time: string
+          result: string
+          student_name: string
+        }[]
+      }
+      check_in_manual: { Args: { p_booking_id: string }; Returns: undefined }
       claim_invite: {
         Args: { p_token: string }
         Returns: Database["public"]["Enums"]["user_role"]
@@ -624,10 +645,15 @@ export type Database = {
           sessions_created: number
         }[]
       }
+      regenerate_qr_token: {
+        Args: { p_student_id: string }
+        Returns: undefined
+      }
       set_student_slot: {
         Args: { p_slot_id: string; p_student_id: string }
         Returns: undefined
       }
+      undo_check_in: { Args: { p_booking_id: string }; Returns: undefined }
     }
     Enums: {
       booking_kind: "regular" | "makeup"

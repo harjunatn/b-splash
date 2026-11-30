@@ -3,9 +3,10 @@
 Aplikasi les renang B-Splash: jadwal per coach, absensi QR, dan reschedule.
 Rencana lengkap, aturan bisnis, dan tahapan pengerjaan ada di [PLAN.md](PLAN.md).
 
-**Status:** tahap 0 (fondasi) dan tahap 1 (jadwal) selesai. Admin bisa
-mengelola coach, murid, slot, dan undangan. Sesi per tanggal dibuat otomatis,
-dan tiap peran bisa melihat jadwalnya. Absensi QR, reschedule, dan pembayaran
+**Status:** tahap 0 (fondasi), tahap 1 (jadwal), dan tahap 2 (absensi QR)
+selesai. Admin bisa mengelola coach, murid, slot, dan undangan. Sesi per
+tanggal dibuat otomatis. Coach mengabsen lewat scan QR atau manual, dan orang
+tua punya kartu QR serta riwayat hadir anaknya. Reschedule dan pembayaran
 belum dibuat.
 
 ## Stack
@@ -72,15 +73,15 @@ tombol Google belum muncul, tunggu sebentar atau restart `npm run dev`.
 ## Struktur
 
 ```
-src/app/(parent)     Halaman orang tua: anak ("/") dan jadwal
-src/app/coach        Halaman coach: sesi mendatang dan slot mingguan
-src/app/admin        Halaman admin: ringkasan, sesi, slot, murid, coach
+src/app/(parent)     Halaman orang tua: anak ("/"), kartu QR, dan jadwal
+src/app/coach        Halaman coach: sesi, absensi per sesi, dan slot mingguan
+src/app/admin        Halaman admin: ringkasan, sesi, absensi, slot, murid, coach
 src/app/login        Login Google dan login demo
 src/app/invite       Menerima undangan
 src/app/auth         Callback login Google
 src/lib/supabase     Klien Supabase untuk browser, server, dan proxy
 src/lib/auth.ts      Akun yang sedang login dan pengecekan peran
-src/lib/actions      Server Action (login dan aksi admin)
+src/lib/actions      Server Action (login, aksi admin, absensi)
 src/lib/dates.ts     Tanggal dalam WIB
 src/proxy.ts         Menyegarkan sesi dan mengalihkan yang belum login
 supabase/migrations  Skema, RLS, dan fungsi database
@@ -99,6 +100,18 @@ supabase/seed.sql    Data contoh
   per bulan.
 - "Hari ini" selalu dihitung dalam WIB, baik di database (`private.today()`)
   maupun di aplikasi (`src/lib/dates.ts`).
+
+## Cara kerja absensi
+
+- Tiap murid punya token acak. Kartu QR-nya berisi `bsplash:<token>` dan
+  dibuat di server (`src/app/(parent)/anak/[id]`).
+- Coach membuka sesi hari ini, lalu scan. Pembacaan memakai `BarcodeDetector`
+  bawaan browser, atau jsQR kalau browser belum punya (`src/lib/qr-detect.ts`).
+- Semua aturan absensi ada di fungsi database `check_in`, `check_in_manual`,
+  dan `undo_check_in`. Halaman hanya menampilkan hasilnya.
+- **Kamera di HP butuh HTTPS.** Di `localhost` kamera laptop bisa dipakai,
+  tapi alamat seperti `http://192.168.x.x:3000` tidak. Untuk mencoba di HP,
+  deploy dulu atau pakai tunnel HTTPS.
 
 ## Catatan Next.js 16
 

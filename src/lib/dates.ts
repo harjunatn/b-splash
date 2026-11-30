@@ -56,3 +56,40 @@ export function formatDateLong(date: string): string {
 export function formatDateShort(date: string): string {
   return shortFormat.format(toDate(date));
 }
+
+const clockFormat = new Intl.DateTimeFormat("id-ID", {
+  timeZone: TIME_ZONE,
+  hour: "2-digit",
+  minute: "2-digit",
+  hour12: false,
+});
+
+/** Jam WIB dari sebuah timestamp, misalnya "08.02". */
+export function formatClock(timestamp: string): string {
+  return clockFormat.format(new Date(timestamp)).replace(":", ".");
+}
+
+const monthFormat = new Intl.DateTimeFormat("id-ID", {
+  month: "long",
+  year: "numeric",
+  timeZone: "UTC",
+});
+
+export function isMonthString(value: unknown): value is string {
+  return typeof value === "string" && /^\d{4}-(0[1-9]|1[0-2])$/.test(value);
+}
+
+/** Rentang tanggal sebuah bulan ("YYYY-MM") beserta bulan sebelum dan sesudahnya. */
+export function monthRange(month: string) {
+  const [year, monthNumber] = month.split("-").map(Number);
+  const iso = (date: Date) => date.toISOString().slice(0, 10);
+  const first = new Date(Date.UTC(year, monthNumber - 1, 1));
+
+  return {
+    from: iso(first),
+    to: iso(new Date(Date.UTC(year, monthNumber, 0))),
+    previous: iso(new Date(Date.UTC(year, monthNumber - 2, 1))).slice(0, 7),
+    next: iso(new Date(Date.UTC(year, monthNumber, 1))).slice(0, 7),
+    label: monthFormat.format(first),
+  };
+}

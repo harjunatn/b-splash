@@ -4,6 +4,7 @@ import { AppShell } from "@/components/app-shell";
 const NAV = [
   { href: "/admin", label: "Ringkasan" },
   { href: "/admin/jadwal", label: "Sesi" },
+  { href: "/admin/absensi", label: "Absensi" },
   { href: "/admin/slot", label: "Slot" },
   { href: "/admin/murid", label: "Murid" },
   { href: "/admin/coach", label: "Coach" },

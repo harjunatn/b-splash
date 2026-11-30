@@ -1,4 +1,5 @@
 import type { Metadata } from "next";
+import Link from "next/link";
 import { Suspense } from "react";
 import {
   EmptyState,
@@ -7,6 +8,7 @@ import {
   PanelsSkeleton,
 } from "@/components/page-parts";
 import { Badge } from "@/components/ui/badge";
+import { buttonVariants } from "@/components/ui/button";
 import { requireRole } from "@/lib/auth";
 import { formatDateLong, todayInJakarta } from "@/lib/dates";
 import { dayName, formatTime, genderLabel } from "@/lib/format";
@@ -127,6 +129,16 @@ async function ChildrenList() {
                     </dd>
                   </div>
                 </dl>
+
+                <Link
+                  href={`/anak/${student.id}`}
+                  className={buttonVariants({
+                    variant: "outline",
+                    className: "h-10",
+                  })}
+                >
+                  Kartu QR dan riwayat hadir
+                </Link>
               </div>
             </Panel>
           </li>

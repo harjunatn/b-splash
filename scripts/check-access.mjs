@@ -167,6 +167,95 @@ check("parent bisa baca sesi", (await count(parent, "sessions")) > 0, String(awa
   await admin.from("enrollments").delete().eq("student_id", girl.id).not("end_date", "is", null);
 }
 
+// --- Absensi (tahap 2) ------------------------------------------------------
+{
+  // Sesi sementara untuk hari ini dan kemarin, dihapus lagi di akhir.
+  const jakartaDate = (offsetDays = 0) =>
+    new Intl.DateTimeFormat("en-CA", { timeZone: "Asia/Jakarta" }).format(new Date(Date.now() + offsetDays * 86400000));
+  const today = jakartaDate(0);
+  const yesterday = jakartaDate(-1);
+
+  const coachId = async (name) => (await admin.from("coaches").select("id").eq("name", name).single()).data.id;
+  const student = async (name) => (await admin.from("students").select("id, qr_token").eq("name", name).single()).data;
+  const makeSession = async (coachName, date, studentIds) => {
+    const { data: session, error } = await admin.from("sessions")
+      .insert({ coach_id: await coachId(coachName), session_date: date, start_time: "07:00" }).select("id").single();
+    if (error) throw new Error(`buat sesi uji: ${error.message}`);
+    await admin.from("bookings").insert(studentIds.map((id) => ({ session_id: session.id, student_id: id })));
+    return session.id;
+  };
+  const bookingOf = async (sessionId, studentId) =>
+    (await admin.from("bookings").select("id, status, check_in_method, checked_in_at").eq("session_id", sessionId).eq("student_id", studentId).single()).data;
+  const scan = async (client, token, sessionId) => {
+    const { data, error } = await client.rpc("check_in", { p_qr_token: token, p_session_id: sessionId });
+    return error ? { result: `ERR ${error.message}` } : data[0];
+  };
+
+  const alya = await student("Alya");
+  const balqis = await student("Balqis");
+  const dinda = await student("Dinda");
+  const created = [];
+  try {
+    const sessionA = await makeSession("Coach Aisyah", today, [alya.id, balqis.id]);
+    created.push(sessionA);
+    const sessionB = await makeSession("Coach Hana", today, [dinda.id]);
+    created.push(sessionB);
+    const sessionPast = await makeSession("Coach Aisyah", yesterday, [alya.id]);
+    created.push(sessionPast);
+    const { data: future } = await admin.from("sessions").select("id").gt("session_date", today).order("session_date").limit(1).single();
+
+    check("parent tidak bisa check_in", (await scan(parent, alya.qr_token, sessionA)).result === "ERR not_allowed", (await scan(parent, alya.qr_token, sessionA)).result);
+
+    const first = await scan(coach, alya.qr_token, sessionA);
+    const afterScan = await bookingOf(sessionA, alya.id);
+    check("scan QR mencatat hadir", first.result === "checked_in" && first.student_name === "Alya" && afterScan.status === "attended" && afterScan.check_in_method === "qr" && Boolean(afterScan.checked_in_at), `${first.result} / ${afterScan.status} / ${afterScan.check_in_method}`);
+    check("scan kedua kali: sudah tercatat", (await scan(coach, alya.qr_token, sessionA)).result === "already_checked_in", (await scan(coach, alya.qr_token, sessionA)).result);
+
+    const wrong = await scan(coach, dinda.qr_token, sessionA);
+    check("anak dari sesi lain ditolak dan diarahkan", wrong.result === "not_in_session" && wrong.other_coach_name === "Coach Hana", `${wrong.result} / ${wrong.other_coach_name}`);
+    check("QR tidak dikenal", (await scan(coach, "0".repeat(32), sessionA)).result === "unknown_qr", (await scan(coach, "0".repeat(32), sessionA)).result);
+    check("sesi mendatang belum bisa diabsen", (await scan(coach, alya.qr_token, future.id)).result === "session_not_today", (await scan(coach, alya.qr_token, future.id)).result);
+
+    const balqisBooking = await bookingOf(sessionA, balqis.id);
+    const denied = await parent.rpc("check_in_manual", { p_booking_id: balqisBooking.id });
+    check("parent tidak bisa absen manual", denied.error?.message === "not_allowed", denied.error?.message ?? "TANPA ERROR");
+    const manual = await coach.rpc("check_in_manual", { p_booking_id: balqisBooking.id });
+    const afterManual = await bookingOf(sessionA, balqis.id);
+    check("absen manual mencatat hadir", !manual.error && afterManual.status === "attended" && afterManual.check_in_method === "manual", manual.error?.message ?? `${afterManual.status} / ${afterManual.check_in_method}`);
+    const undo = await coach.rpc("undo_check_in", { p_booking_id: balqisBooking.id });
+    const afterUndo = await bookingOf(sessionA, balqis.id);
+    check("batalkan absen hari ini: kembali terjadwal", !undo.error && afterUndo.status === "booked" && afterUndo.checked_in_at === null, undo.error?.message ?? afterUndo.status);
+
+    const pastBooking = await bookingOf(sessionPast, alya.id);
+    const coachPast = await coach.rpc("check_in_manual", { p_booking_id: pastBooking.id });
+    check("coach tidak bisa mengabsen sesi kemarin", coachPast.error?.message === "session_not_today", coachPast.error?.message ?? "TANPA ERROR");
+    check("scan coach di sesi kemarin ditolak", (await scan(coach, alya.qr_token, sessionPast)).result === "session_not_today", (await scan(coach, alya.qr_token, sessionPast)).result);
+    const adminPast = await admin.rpc("check_in_manual", { p_booking_id: pastBooking.id });
+    check("admin bisa mengoreksi sesi kemarin", !adminPast.error && (await bookingOf(sessionPast, alya.id)).status === "attended", adminPast.error?.message ?? (await bookingOf(sessionPast, alya.id)).status);
+    const adminUndo = await admin.rpc("undo_check_in", { p_booking_id: pastBooking.id });
+    check("batalkan absen sesi kemarin: jadi tidak hadir", !adminUndo.error && (await bookingOf(sessionPast, alya.id)).status === "missed", adminUndo.error?.message ?? (await bookingOf(sessionPast, alya.id)).status);
+
+    const month = { p_from: `${today.slice(0, 8)}01`, p_to: today };
+    const parentRecap = await parent.rpc("attendance_recap", month);
+    check("rekap orang tua hanya berisi anaknya", !parentRecap.error && parentRecap.data.length > 0 && parentRecap.data.every((r) => ["Ahmad", "Alya"].includes(r.student_name)), parentRecap.error?.message ?? parentRecap.data.map((r) => r.student_name).join(","));
+    const adminRecap = await admin.rpc("attendance_recap", month);
+    const alyaRow = adminRecap.data?.find((r) => r.student_name === "Alya");
+    check("rekap admin menghitung kehadiran", !adminRecap.error && alyaRow?.attended >= 1, adminRecap.error?.message ?? JSON.stringify(alyaRow));
+
+    for (const [who, client] of [["parent", parent], ["coach", coach]]) {
+      const r = await client.rpc("regenerate_qr_token", { p_student_id: dinda.id });
+      check(`${who} tidak bisa membuat QR baru`, r.error?.message === "not_allowed", r.error?.message ?? "TANPA ERROR");
+    }
+    const regen = await admin.rpc("regenerate_qr_token", { p_student_id: dinda.id });
+    const dindaNew = await student("Dinda");
+    check("admin membuat QR baru", !regen.error && dindaNew.qr_token !== dinda.qr_token, regen.error?.message ?? (dindaNew.qr_token !== dinda.qr_token ? "token berubah" : "token tidak berubah"));
+    check("QR lama tidak berlaku lagi", (await scan(coach, dinda.qr_token, sessionB)).result === "unknown_qr", (await scan(coach, dinda.qr_token, sessionB)).result);
+    check("QR baru berlaku", (await scan(coach, dindaNew.qr_token, sessionB)).result === "checked_in", "lihat hasil scan");
+  } finally {
+    for (const id of created) await admin.from("sessions").delete().eq("id", id);
+  }
+}
+
 for (const r of results) console.log(`${r.pass ? "LULUS" : "GAGAL"}  ${r.name}  [${r.detail}]`);
 console.log(`\n${results.filter((r) => r.pass).length}/${results.length} lulus`);
 process.exit(results.every((r) => r.pass) ? 0 : 1);

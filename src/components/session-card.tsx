@@ -1,3 +1,4 @@
+import Link from "next/link";
 import type { ReactNode } from "react";
 import { Panel } from "@/components/page-parts";
 import { Badge } from "@/components/ui/badge";
@@ -11,6 +12,7 @@ export function SessionCard({
   capacity,
   emptyText = "Belum ada murid.",
   muted = false,
+  href,
   children,
 }: {
   startTime: string;
@@ -20,6 +22,8 @@ export function SessionCard({
   emptyText?: string;
   /** Tampil redup, misalnya untuk slot nonaktif. */
   muted?: boolean;
+  /** Kalau diisi, kartu menampilkan tautan ke halaman absensi sesi ini. */
+  href?: string;
   children?: ReactNode;
 }) {
   const sorted = [...names].sort((a, b) => a.localeCompare(b, "id"));
@@ -44,6 +48,14 @@ export function SessionCard({
       <p className="text-sm text-muted-foreground">
         {sorted.length > 0 ? sorted.join(", ") : emptyText}
       </p>
+      {href ? (
+        <Link
+          href={href}
+          className="inline-block text-sm font-semibold text-primary"
+        >
+          Buka absensi →
+        </Link>
+      ) : null}
       {children}
     </Panel>
   );

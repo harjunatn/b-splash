@@ -26,6 +26,7 @@ import { Badge } from "@/components/ui/badge";
 import { buttonVariants } from "@/components/ui/button";
 import {
   createStudent,
+  regenerateQrToken,
   setStudentActive,
   setStudentSlot,
 } from "@/lib/actions/admin";
@@ -299,6 +300,27 @@ async function StudentManager({ searchParams }: Pick<Props, "searchParams">) {
                             </Field>
                           }
                         />
+                      </ManageSection>
+
+                      <ManageSection title="Kartu QR">
+                        <ActionForm
+                          action={regenerateQrToken}
+                          resetOnSuccess={false}
+                          confirmMessage={`Buat QR baru untuk ${student.name}? QR lama tidak bisa dipakai lagi.`}
+                        >
+                          <input type="hidden" name="id" value={student.id} />
+                          <FormSubmit
+                            variant="outline"
+                            size="sm"
+                            pendingLabel="Membuat…"
+                          >
+                            Buat QR baru
+                          </FormSubmit>
+                          <p className="mt-1.5 text-xs text-muted-foreground">
+                            Pakai kalau kartu hilang. Orang tua melihat QR baru di
+                            aplikasinya.
+                          </p>
+                        </ActionForm>
                       </ManageSection>
 
                       <ManageSection title="Status">

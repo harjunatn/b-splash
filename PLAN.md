@@ -1,6 +1,6 @@
 # B-Splash — Plan Aplikasi Les Renang
 
-Disusun 29 November 2026. Status: tahap 0 (fondasi) dan tahap 1 (jadwal) selesai, tahap 2 belum dimulai. Cara menjalankan ada di [README.md](README.md).
+Disusun 29 November 2026. Status: tahap 0 (fondasi), tahap 1 (jadwal), dan tahap 2 (absensi QR) selesai. Tahap 3 belum dimulai. Cara menjalankan ada di [README.md](README.md).
 
 ## 1. Tujuan
 
@@ -158,11 +158,14 @@ Operasi yang rawan bentrok dibuat sebagai Postgres function dan dipanggil lewat 
 | `request_reschedule(booking, target_session)` | Memeriksa semua syarat, lalu menahan kursi. |
 | `decide_reschedule(request, approve, note)` | Khusus admin. Menyetujui atau menolak. |
 | `withdraw_reschedule(request)` | Orang tua membatalkan pengajuan yang masih menunggu. |
-| `check_in(qr_token, session)` | Absen lewat scan. |
+| `check_in(qr_token, session)` | Absen lewat scan. Mengembalikan hasilnya (hadir, sudah tercatat, bukan di sesi ini, QR tidak dikenal) supaya layar scan bisa menampilkan warna yang sesuai. |
 | `check_in_manual(booking)` | Absen manual oleh coach atau admin. |
+| `undo_check_in(booking)` | Membatalkan absen yang salah. |
+| `regenerate_qr_token(student)` | Khusus admin. Membuat QR baru, misalnya saat kartu hilang. |
+| `attendance_recap(from, to)` | Jumlah hadir dan tidak hadir per murid dalam satu rentang tanggal. |
 | `cancel_session(session, reason)` | Khusus admin. Membatalkan sesi dan memberi hak ganti. |
 | `claim_invite(token)` | Menghubungkan akun baru ke anak atau ke data coach. |
-| `close_past_sessions()` | Harian. Menandai `missed` dan mengedaluwarsakan pengajuan yang lewat. |
+| `close_past_sessions()` | Harian pukul 00.10 WIB. Menandai `missed` untuk anak yang tidak diabsen. Mengedaluwarsakan pengajuan reschedule menyusul di tahap 3. |
 
 ### Akses data (Row Level Security)
 
@@ -183,6 +186,7 @@ Data anak yang disimpan dibuat minimal: nama dan gender saja. Tidak ada foto di 
 | | `/reschedule/[bookingId]` | Pilih sesi pengganti |
 | Coach | `/coach` | Sesi mendatang, sesi hari ini ditandai |
 | | `/coach/sesi/[id]` | Daftar murid, scan, absen manual |
+| | `/admin/jadwal/[id]` | Halaman yang sama untuk admin, termasuk koreksi sesi yang sudah lewat |
 | | `/coach/jadwal` | Jadwal mingguan |
 | Admin | `/admin` | Pengajuan menunggu, sesi hari ini, belum lunas |
 | | `/admin/reschedule` | Setujui atau tolak |
@@ -242,11 +246,26 @@ Setelah tahap 4: presentasi ke B-Splash, validasi aturan, lalu revisi.
 - Admin, coach, dan orang tua masing-masing punya halaman jadwal per tanggal.
 - `npm run test:access` sekarang menguji 44 aturan, termasuk pemindahan slot dan kegagalannya.
 
-Yang sengaja belum ada di tahap ini:
+Yang sengaja belum ada di tahap 1:
 
 - Mengubah jam atau kapasitas slot yang sudah ada. Untuk sekarang: buat slot baru, pindahkan muridnya, lalu nonaktifkan slot lama.
 - Sesi yang sudah terbentuk tidak ikut hilang saat slot atau coach dinonaktifkan. Pembatalan sesi baru dibuat di tahap 3.
 - Orang tua belum bisa melihat sisa kursi sesi lain. Itu dibutuhkan untuk reschedule di tahap 3.
+
+### Hasil tahap 2 (selesai 30 November 2026)
+
+- Orang tua punya halaman kartu QR per anak (bisa dicetak) beserta riwayat kehadirannya.
+- Coach membuka sesi, lalu scan QR lewat kamera atau mengetuk "Tandai hadir". Absen yang salah bisa dibatalkan.
+- Kamera tetap menyala setelah satu anak terbaca, supaya antrean bisa di-scan berturut-turut.
+- Coach dan admin boleh mengabsen di sesi mana pun pada hari sesi itu, supaya coach pengganti tidak terhalang. Hanya admin yang boleh mengoreksi sesi yang sudah lewat.
+- Tiap malam pukul 00.10 WIB, anak yang tidak diabsen di sesi yang sudah lewat ditandai tidak hadir.
+- Admin punya rekap absensi per bulan dan bisa membuat QR baru untuk murid.
+- `npm run test:access` sekarang menguji 64 aturan.
+
+Yang belum teruji di tahap 2:
+
+- Scan dengan kamera HP sungguhan. Alurnya sudah diuji di browser laptop dengan kamera tiruan, tapi kamera HP butuh alamat HTTPS, jadi baru bisa dicoba setelah aplikasi di-deploy.
+- Pembaca QR cadangan (jsQR) untuk browser tanpa pembaca bawaan, misalnya Safari di iPhone, baru diuji di luar browser.
 
 Pengujian difokuskan ke function database (kapasitas, gender, H-1, batas 14 hari) terhadap project Supabase development, ditambah tes end-to-end untuk tiga alur utama: absensi, reschedule, dan approval.
 

@@ -26,17 +26,21 @@ export function ActionForm({
   children,
   className,
   resetOnSuccess = true,
+  confirmMessage,
 }: {
   action: FormAction;
   children: ReactNode;
   className?: string;
   resetOnSuccess?: boolean;
+  /** Kalau diisi, pengguna diminta mengonfirmasi sebelum form dikirim. */
+  confirmMessage?: string;
 }) {
   const [result, setResult] = useState<ActionResult | null>(null);
   const [pending, startTransition] = useTransition();
 
   function handleSubmit(event: FormEvent<HTMLFormElement>) {
     event.preventDefault();
+    if (confirmMessage && !window.confirm(confirmMessage)) return;
     const form = event.currentTarget;
     const formData = new FormData(form);
 

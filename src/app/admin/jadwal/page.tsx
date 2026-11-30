@@ -152,6 +152,7 @@ async function SessionBrowser({ searchParams }: Pick<Props, "searchParams">) {
                 .map((b) => b.students.name)}
               capacity={session.capacity}
               muted={session.status === "cancelled"}
+              href={`/admin/jadwal/${session.id}`}
             />
           </li>
         ))}

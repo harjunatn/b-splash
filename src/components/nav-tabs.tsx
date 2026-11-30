@@ -4,14 +4,21 @@ import Link from "next/link";
 import { usePathname } from "next/navigation";
 import { cn } from "@/lib/utils";
 
-export type NavItem = { href: string; label: string };
+export type NavItem = {
+  href: string;
+  label: string;
+  /** Awalan path lain yang juga termasuk tab ini. */
+  also?: string[];
+};
 
 /** Menu utama tiap peran. Item aktif adalah yang path-nya paling cocok. */
 export function NavTabs({ items }: { items: NavItem[] }) {
   const pathname = usePathname();
   const activeHref = items
-    .filter(
-      (item) => pathname === item.href || pathname.startsWith(`${item.href}/`),
+    .filter((item) =>
+      [item.href, ...(item.also ?? [])].some(
+        (prefix) => pathname === prefix || pathname.startsWith(`${prefix}/`),
+      ),
     )
     .sort((a, b) => b.href.length - a.href.length)[0]?.href;
 

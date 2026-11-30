@@ -151,6 +151,21 @@ export async function setStudentSlot(formData: FormData): Promise<ActionResult> 
   return done("Slot tetap disimpan.");
 }
 
+/** Membuat QR baru untuk murid. QR lama langsung tidak berlaku. */
+export async function regenerateQrToken(
+  formData: FormData,
+): Promise<ActionResult> {
+  const parsed = z.object({ id }).safeParse(Object.fromEntries(formData));
+  if (!parsed.success) return invalid(parsed.error);
+
+  const { supabase } = await adminClient();
+  const { error } = await supabase.rpc("regenerate_qr_token", {
+    p_student_id: parsed.data.id,
+  });
+  if (error) return dbError(error);
+  return done("QR baru dibuat. QR lama sudah tidak berlaku.");
+}
+
 // --- Slot ------------------------------------------------------------------
 
 export async function createSlot(formData: FormData): Promise<ActionResult> {

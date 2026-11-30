@@ -57,3 +57,12 @@ export async function requireRole(role: UserRole): Promise<CurrentUser> {
   if (user.role !== role) redirect(homeFor(user.role));
   return user;
 }
+
+/** Memastikan akun yang login adalah coach atau admin. */
+export async function requireStaff(): Promise<CurrentUser> {
+  const user = await requireUser();
+  if (user.role !== "admin" && user.role !== "coach") {
+    redirect(homeFor(user.role));
+  }
+  return user;
+}

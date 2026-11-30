@@ -86,6 +86,7 @@ async function UpcomingSessions() {
                       .map((b) => b.students.name)}
                     capacity={session.capacity}
                     emptyText="Belum ada murid di sesi ini."
+                    href={`/coach/sesi/${session.id}`}
                   />
                 </li>
               ))}

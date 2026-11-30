@@ -25,7 +25,7 @@ export function AppShell({
 }) {
   return (
     <div className="flex min-h-full flex-1 flex-col">
-      <header className="bg-card shadow-xs">
+      <header className="bg-card shadow-xs print:hidden">
         <div className="mx-auto flex h-14 w-full max-w-3xl items-center justify-between gap-3 px-4">
           <div className="flex min-w-0 items-center gap-2.5">
             <Wordmark size="sm" />
