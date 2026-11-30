@@ -13,6 +13,13 @@ export const supabaseUrl = required(
   process.env.NEXT_PUBLIC_SUPABASE_URL,
 );
 
+/**
+ * Nomor WhatsApp admin dalam format internasional tanpa tanda plus. Opsional:
+ * tanpa ini, tombol "Kabari admin" membuka WhatsApp tanpa penerima.
+ */
+export const adminWhatsApp =
+  (process.env.NEXT_PUBLIC_ADMIN_WHATSAPP ?? "").replace(/[^\d]/g, "") || null;
+
 export const supabasePublishableKey = required(
   "NEXT_PUBLIC_SUPABASE_PUBLISHABLE_KEY",
   process.env.NEXT_PUBLIC_SUPABASE_PUBLISHABLE_KEY,

@@ -39,6 +39,13 @@ export function todayInJakarta(): string {
   return `${get("year")}-${get("month")}-${get("day")}`;
 }
 
+/** Menggeser tanggal "YYYY-MM-DD" sejumlah hari. */
+export function addDays(date: string, days: number): string {
+  const shifted = toDate(date);
+  shifted.setUTCDate(shifted.getUTCDate() + days);
+  return shifted.toISOString().slice(0, 10);
+}
+
 export function isDateString(value: unknown): value is string {
   if (typeof value !== "string" || !/^\d{4}-\d{2}-\d{2}$/.test(value)) {
     return false;
@@ -67,6 +74,18 @@ const clockFormat = new Intl.DateTimeFormat("id-ID", {
 /** Jam WIB dari sebuah timestamp, misalnya "08.02". */
 export function formatClock(timestamp: string): string {
   return clockFormat.format(new Date(timestamp)).replace(":", ".");
+}
+
+const dayFormat = new Intl.DateTimeFormat("id-ID", {
+  timeZone: TIME_ZONE,
+  day: "numeric",
+  month: "short",
+  year: "numeric",
+});
+
+/** Tanggal WIB dari sebuah timestamp, misalnya "30 Nov 2026". */
+export function formatDay(timestamp: string): string {
+  return dayFormat.format(new Date(timestamp));
 }
 
 const monthFormat = new Intl.DateTimeFormat("id-ID", {

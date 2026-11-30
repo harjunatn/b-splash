@@ -10,7 +10,7 @@ import {
 import { Badge } from "@/components/ui/badge";
 import { buttonVariants } from "@/components/ui/button";
 import { requireRole } from "@/lib/auth";
-import { formatDateLong, todayInJakarta } from "@/lib/dates";
+import { formatDateLong, monthRange, todayInJakarta } from "@/lib/dates";
 import { dayName, formatTime, genderLabel } from "@/lib/format";
 import { createClient } from "@/lib/supabase/server";
 
@@ -29,7 +29,7 @@ export default function ParentHomePage() {
     <>
       <PageHeading
         title="Anak saya"
-        description="Jadwal tetap dan pertemuan berikutnya tiap anak."
+        description="Jadwal tetap, pertemuan berikutnya, dan status pembayaran tiap anak."
       />
       <Suspense fallback={<PanelsSkeleton />}>
         <ChildrenList />
@@ -44,7 +44,8 @@ async function ChildrenList() {
   // RLS hanya mengembalikan anak dan booking yang terhubung ke akun ini.
   const supabase = await createClient();
   const today = todayInJakarta();
-  const [students, upcoming] = await Promise.all([
+  const month = monthRange(today.slice(0, 7));
+  const [students, upcoming, payments] = await Promise.all([
     supabase
       .from("students")
       .select(
@@ -64,7 +65,13 @@ async function ChildrenList() {
       .order("session_date")
       .order("start_time")
       .limit(60),
+    supabase
+      .from("payments")
+      .select("student_id")
+      .eq("period", month.from)
+      .eq("status", "paid"),
   ]);
+  const paidStudents = new Set((payments.data ?? []).map((p) => p.student_id));
 
   if (students.error) {
     return <EmptyState>Data anak tidak bisa dimuat. Coba muat ulang.</EmptyState>;
@@ -126,6 +133,16 @@ async function ChildrenList() {
                       {next
                         ? `${formatDateLong(next.session_date)}, ${formatTime(next.start_time)}`
                         : "Belum ada pertemuan terjadwal"}
+                    </dd>
+                  </div>
+                  <div>
+                    <dt className="text-muted-foreground">
+                      Pembayaran {month.label}
+                    </dt>
+                    <dd
+                      className={`font-semibold ${paidStudents.has(student.id) ? "text-bs-green-ink" : "text-bs-red-ink"}`}
+                    >
+                      {paidStudents.has(student.id) ? "Lunas" : "Belum lunas"}
                     </dd>
                   </div>
                 </dl>

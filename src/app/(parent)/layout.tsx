@@ -3,7 +3,7 @@ import { AppShell } from "@/components/app-shell";
 
 const NAV = [
   { href: "/", label: "Anak saya", also: ["/anak"] },
-  { href: "/jadwal", label: "Jadwal" },
+  { href: "/jadwal", label: "Jadwal", also: ["/reschedule"] },
 ];
 
 export default function ParentLayout({ children }: { children: ReactNode }) {

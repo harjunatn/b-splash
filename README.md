@@ -3,11 +3,11 @@
 Aplikasi les renang B-Splash: jadwal per coach, absensi QR, dan reschedule.
 Rencana lengkap, aturan bisnis, dan tahapan pengerjaan ada di [PLAN.md](PLAN.md).
 
-**Status:** tahap 0 (fondasi), tahap 1 (jadwal), dan tahap 2 (absensi QR)
-selesai. Admin bisa mengelola coach, murid, slot, dan undangan. Sesi per
-tanggal dibuat otomatis. Coach mengabsen lewat scan QR atau manual, dan orang
-tua punya kartu QR serta riwayat hadir anaknya. Reschedule dan pembayaran
-belum dibuat.
+**Status:** tahap 0 sampai 4 selesai: fondasi, jadwal, absensi QR, reschedule,
+dan pembayaran. Admin mengelola coach, murid, slot, undangan, dan status
+pembayaran. Sesi per tanggal dibuat otomatis. Coach mengabsen lewat scan QR
+atau manual. Orang tua punya kartu QR, riwayat hadir, status pembayaran, dan
+bisa mengajukan pindah jadwal. Yang tersisa adalah deploy dan login Google.
 
 ## Stack
 
@@ -39,7 +39,7 @@ Supabase cloud, tanpa Docker.
 | `npm run db:types` | Membuat ulang `src/lib/database.types.ts` dari skema |
 | `npm run db:seed` | Mengisi data contoh dan akun demo |
 | `npm run demo:setup` | Membuat password dan token demo yang acak |
-| `npm run test:access` | Menguji aturan akses dan aturan jadwal lewat API Supabase |
+| `npm run test:access` | Menguji 99 aturan akses, jadwal, absensi, reschedule, dan pembayaran lewat API Supabase |
 
 Setelah menulis migration baru di `supabase/migrations`, jalankan
 `npm run db:push` lalu `npm run db:types`.
@@ -73,9 +73,9 @@ tombol Google belum muncul, tunggu sebentar atau restart `npm run dev`.
 ## Struktur
 
 ```
-src/app/(parent)     Halaman orang tua: anak ("/"), kartu QR, dan jadwal
+src/app/(parent)     Halaman orang tua: anak ("/"), kartu QR, jadwal, pindah jadwal
 src/app/coach        Halaman coach: sesi, absensi per sesi, dan slot mingguan
-src/app/admin        Halaman admin: ringkasan, sesi, absensi, slot, murid, coach
+src/app/admin        Halaman admin: ringkasan, sesi, reschedule, absensi, slot, murid, coach
 src/app/login        Login Google dan login demo
 src/app/invite       Menerima undangan
 src/app/auth         Callback login Google
@@ -84,6 +84,8 @@ src/lib/auth.ts      Akun yang sedang login dan pengecekan peran
 src/lib/actions      Server Action (login, aksi admin, absensi)
 src/lib/dates.ts     Tanggal dalam WIB
 src/proxy.ts         Menyegarkan sesi dan mengalihkan yang belum login
+src/app/manifest.ts  Manifest untuk memasang app ke layar utama HP
+scripts/make-icons.mjs  Membuat ulang ikon aplikasi dari satu SVG
 supabase/migrations  Skema, RLS, dan fungsi database
 supabase/seed.sql    Data contoh
 ```
@@ -100,6 +102,19 @@ supabase/seed.sql    Data contoh
   per bulan.
 - "Hari ini" selalu dihitung dalam WIB, baik di database (`private.today()`)
   maupun di aplikasi (`src/lib/dates.ts`).
+
+## Cara kerja reschedule
+
+- Orang tua memilih sesi pengganti dari halaman Jadwal. Kursi di sesi tujuan
+  langsung ditahan (booking berstatus `pending`) sampai admin memutuskan.
+- Disetujui: booking asal menjadi `moved` dan kursi yang ditahan menjadi
+  `booked`. Ditolak atau dibatalkan: kursi dilepas dan booking asal tetap.
+- Syarat pengajuan: paling lambat sehari sebelum sesi asal, coach segender,
+  masih ada kursi, dan sesi tujuan paling jauh 14 hari setelah sesi asal.
+- Admin bisa membatalkan sesi. Anak yang terjadwal mendapat hak ganti jadwal
+  lewat alur yang sama, tanpa batas sehari sebelumnya.
+- Isi `NEXT_PUBLIC_ADMIN_WHATSAPP` supaya tombol "Kabari admin" langsung
+  mengarah ke nomor admin.
 
 ## Cara kerja absensi
 
@@ -125,6 +140,22 @@ Versi ini berbeda dari Next.js yang lebih lama. Dokumennya ikut terpasang di
   saat request. Tanpa itu, pembacaan jam di dalam klien auth memicu error
   prerender.
 - **Middleware sekarang bernama Proxy** dan berada di `src/proxy.ts`.
+- **Kalau sebuah tombol tiba-tiba gagal saat development** dengan pesan
+  "Terjadi kesalahan", restart `npm run dev`. Ini pernah terjadi setelah
+  Server Action baru ditambahkan ke file aksi yang sudah dimuat. Build
+  produksi tidak terpengaruh.
+
+## Deploy ke Vercel
+
+- Isi environment variables di Vercel dengan nilai dari `.env.local`.
+  `NEXT_PUBLIC_SUPABASE_URL` dan `NEXT_PUBLIC_SUPABASE_PUBLISHABLE_KEY` wajib;
+  tanpa keduanya build gagal.
+- `vercel.json` sudah mengarahkan server ke Tokyo (`hnd1`), dekat dengan
+  database Supabase.
+- Jangan pakai integrasi Supabase yang ditawarkan Vercel saat import. Project
+  Supabase-nya sudah ada.
+- Setelah login Google diaktifkan, tambahkan alamat Vercel ke Redirect URLs di
+  Supabase.
 
 ## Sebelum dipakai dengan data nyata
 

@@ -1,4 +1,5 @@
 import type { Metadata } from "next";
+import Link from "next/link";
 import { Suspense } from "react";
 import {
   EmptyState,
@@ -8,6 +9,7 @@ import {
 } from "@/components/page-parts";
 import { Badge } from "@/components/ui/badge";
 import { requireRole } from "@/lib/auth";
+import { monthRange, todayInJakarta } from "@/lib/dates";
 import { roleLabel } from "@/lib/format";
 import { createClient } from "@/lib/supabase/server";
 
@@ -37,10 +39,35 @@ async function AdminOverview() {
       .select("id", { count: "exact", head: true })
       .eq("active", true);
 
-  const [coaches, students, slots, invites] = await Promise.all([
+  const today = todayInJakarta();
+  const month = monthRange(today.slice(0, 7));
+
+  const [
+    coaches,
+    students,
+    slots,
+    pendingRequests,
+    todaySessions,
+    paidThisMonth,
+    invites,
+  ] = await Promise.all([
     countActive("coaches"),
     countActive("students"),
     countActive("slots"),
+    supabase
+      .from("reschedule_requests")
+      .select("id", { count: "exact", head: true })
+      .eq("status", "pending"),
+    supabase
+      .from("sessions")
+      .select("id", { count: "exact", head: true })
+      .eq("session_date", today)
+      .eq("status", "scheduled"),
+    supabase
+      .from("payments")
+      .select("id", { count: "exact", head: true })
+      .eq("period", month.from)
+      .eq("status", "paid"),
     supabase
       .from("invites")
       .select("id, role, recipient_name")
@@ -55,8 +82,33 @@ async function AdminOverview() {
     { label: "Slot mingguan", value: slots.count, color: "text-bs-green" },
   ];
 
+  const waiting = pendingRequests.count ?? 0;
+  const unpaid = Math.max(0, (students.count ?? 0) - (paidThisMonth.count ?? 0));
+  const shortcuts = [
+    {
+      href: "/admin/jadwal",
+      label: "Sesi hari ini",
+      value: todaySessions.count ?? 0,
+    },
+    {
+      href: "/admin/pembayaran?tampil=belum",
+      label: `Belum lunas ${month.label}`,
+      value: unpaid,
+    },
+  ];
+
   return (
     <div className="space-y-6">
+      {waiting > 0 ? (
+        <Link
+          href="/admin/reschedule"
+          className="flex items-center justify-between gap-3 rounded-2xl bg-bs-yellow px-4 py-3 font-semibold text-bs-ink"
+        >
+          <span>{waiting} pengajuan pindah jadwal menunggu keputusan</span>
+          <span aria-hidden="true">→</span>
+        </Link>
+      ) : null}
+
       <dl className="grid grid-cols-3 gap-3">
         {stats.map((stat) => (
           <Panel key={stat.label} className="flex flex-col-reverse gap-1">
@@ -67,6 +119,22 @@ async function AdminOverview() {
           </Panel>
         ))}
       </dl>
+
+      <ul className="grid gap-3 sm:grid-cols-2">
+        {shortcuts.map((item) => (
+          <li key={item.href}>
+            <Link
+              href={item.href}
+              className="flex items-center justify-between gap-3 rounded-2xl bg-card px-4 py-3 shadow-xs ring-1 ring-foreground/10 transition-colors hover:bg-secondary"
+            >
+              <span className="text-sm text-muted-foreground">{item.label}</span>
+              <span className="font-heading text-2xl font-semibold">
+                {item.value}
+              </span>
+            </Link>
+          </li>
+        ))}
+      </ul>
 
       <section aria-labelledby="pending-invites" className="space-y-3">
         <h2 id="pending-invites" className="text-lg font-semibold">

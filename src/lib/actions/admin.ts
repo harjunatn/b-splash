@@ -34,6 +34,8 @@ const optionalPhone = z
 const DB_ERRORS: Record<string, string> = {
   gender_mismatch: "Gender coach harus sama dengan gender murid.",
   slot_full: "Slot ini sudah penuh.",
+  session_full_makeup:
+    "Ada sesi mendatang di slot ini yang sudah penuh karena anak pengganti.",
   not_allowed: "Hanya admin yang boleh melakukan ini.",
 };
 
@@ -234,6 +236,34 @@ export async function refreshSchedule(): Promise<ActionResult> {
       ? `Jadwal diperbarui: ${changes.join(", ")}.`
       : "Jadwal sudah yang terbaru.",
   );
+}
+
+// --- Pembayaran ------------------------------------------------------------
+
+/** Menandai lunas atau belum untuk satu murid di satu bulan ("YYYY-MM"). */
+export async function setPayment(formData: FormData): Promise<ActionResult> {
+  const parsed = z
+    .object({
+      studentId: id,
+      period: z.string().regex(/^\d{4}-(0[1-9]|1[0-2])$/, "Bulan tidak valid."),
+      paid: activeFlag,
+    })
+    .safeParse(Object.fromEntries(formData));
+  if (!parsed.success) return invalid(parsed.error);
+
+  const { supabase, user } = await adminClient();
+  const { error } = await supabase.from("payments").upsert(
+    {
+      student_id: parsed.data.studentId,
+      period: `${parsed.data.period}-01`,
+      status: parsed.data.paid ? "paid" : "unpaid",
+      paid_at: parsed.data.paid ? new Date().toISOString() : null,
+      marked_by: user.id,
+    },
+    { onConflict: "student_id,period" },
+  );
+  if (error) return dbError(error);
+  return done();
 }
 
 // --- Undangan --------------------------------------------------------------

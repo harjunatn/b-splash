@@ -256,6 +256,177 @@ check("parent bisa baca sesi", (await count(parent, "sessions")) > 0, String(awa
   }
 }
 
+// --- Reschedule dan pembatalan sesi (tahap 3) ---------------------------------
+{
+  const today = new Intl.DateTimeFormat("en-CA", { timeZone: "Asia/Jakarta" }).format(new Date());
+  const addDays = (date, days) => new Date(Date.parse(`${date}T00:00:00Z`) + days * 86400000).toISOString().slice(0, 10);
+  const ZERO = "00000000-0000-0000-0000-000000000000";
+
+  const studentByName = async (name) => (await admin.from("students").select("id").eq("name", name).single()).data;
+  const firstBooking = async (studentId) => {
+    const { data } = await admin.from("bookings").select("id, status, session_id, sessions(session_date)").eq("student_id", studentId).eq("status", "booked");
+    return data.filter((b) => b.sessions.session_date > today).sort((a, b) => a.sessions.session_date.localeCompare(b.sessions.session_date))[0];
+  };
+  const bookingById = async (id) => (id ? (await admin.from("bookings").select("id, status, kind").eq("id", id).maybeSingle()).data : null);
+  const requestById = async (id) => (await admin.from("reschedule_requests").select("id, status, note, to_booking_id").eq("id", id).single()).data;
+  const seatsTaken = async (sessionId) =>
+    (await admin.from("bookings").select("status").eq("session_id", sessionId)).data.filter((b) => ["booked", "pending", "attended"].includes(b.status)).length;
+  const request = (client, bookingId, sessionId) => client.rpc("request_reschedule", { p_booking_id: bookingId, p_target_session_id: sessionId });
+  const err = (r) => r.error?.message ?? "TANPA ERROR";
+
+  const created = [];
+  try {
+    const alya = await studentByName("Alya");
+    const ahmad = await studentByName("Ahmad");
+    const balqis = await studentByName("Balqis");
+    const hafiz = await studentByName("Hafiz");
+    const alyaB = await firstBooking(alya.id);
+    const ahmadB = await firstBooking(ahmad.id);
+    const balqisB = await firstBooking(balqis.id);
+    const limit = addDays(alyaB.sessions.session_date, 14);
+
+    // Pilihan sesi pengganti
+    const opts = await parent.rpc("reschedule_options", { p_booking_id: alyaB.id });
+    const optSessions = (await admin.from("sessions").select("id, coaches(gender)").in("id", (opts.data ?? []).map((o) => o.session_id))).data ?? [];
+    check("pilihan pengganti: hanya coach segender", opts.data?.length > 0 && optSessions.every((s) => s.coaches.gender === "female"), opts.error?.message ?? `${opts.data.length} pilihan`);
+    check("pilihan pengganti: besok sampai 14 hari setelah sesi asal", opts.data.every((o) => o.session_date > today && o.session_date <= limit), `${opts.data[0]?.session_date} s.d. ${opts.data.at(-1)?.session_date}`);
+    check("pilihan pengganti: semua masih punya kursi", opts.data.every((o) => o.seats_left > 0), String(Math.min(...opts.data.map((o) => o.seats_left))));
+    check("pilihan pengganti: bukan sesi anak itu sendiri", !opts.data.some((o) => o.session_id === alyaB.session_id), "ok");
+    check("coach tidak bisa melihat pilihan pengganti anak", err(await coach.rpc("reschedule_options", { p_booking_id: alyaB.id })) === "not_allowed", err(await coach.rpc("reschedule_options", { p_booking_id: alyaB.id })));
+
+    // Siapa boleh mengajukan, dan aturan sesi tujuan
+    const target = opts.data[0];
+    check("coach tidak bisa mengajukan reschedule", err(await request(coach, alyaB.id, target.session_id)) === "not_allowed", err(await request(coach, alyaB.id, target.session_id)));
+    check("sesi dengan coach beda gender ditolak", err(await request(parent, ahmadB.id, target.session_id)) === "gender_mismatch", err(await request(parent, ahmadB.id, target.session_id)));
+    const far = (await admin.from("sessions").select("id, coaches!inner(gender)").eq("coaches.gender", "female").gt("session_date", limit).order("session_date").limit(1)).data?.[0];
+    if (far) check("sesi lebih dari 14 hari setelah asal ditolak", err(await request(parent, alyaB.id, far.id)) === "target_not_available", err(await request(parent, alyaB.id, far.id)));
+
+    // H-1: booking di sesi hari ini tidak bisa dipindah. Sesi yang sama dipakai
+    // untuk menguji scan pada kursi yang masih menunggu approval.
+    const aisyah = (await admin.from("coaches").select("id").eq("name", "Coach Aisyah").single()).data.id;
+    const todaySession = (await admin.from("sessions").insert({ coach_id: aisyah, session_date: today, start_time: "07:00" }).select("id").single()).data.id;
+    created.push(todaySession);
+    await admin.from("bookings").insert([
+      { session_id: todaySession, student_id: alya.id, kind: "regular", status: "booked" },
+      { session_id: todaySession, student_id: balqis.id, kind: "makeup", status: "pending" },
+    ]);
+    const todayBooking = (await admin.from("bookings").select("id").eq("session_id", todaySession).eq("student_id", alya.id).single()).data;
+    check("pindah jadwal di hari sesi ditolak (H-1)", err(await request(parent, todayBooking.id, target.session_id)) === "too_late", err(await request(parent, todayBooking.id, target.session_id)));
+    const balqisToken = (await admin.from("students").select("qr_token").eq("id", balqis.id).single()).data.qr_token;
+    const pendingScan = await coach.rpc("check_in", { p_qr_token: balqisToken, p_session_id: todaySession });
+    check("scan pada kursi yang belum disetujui: menunggu approval", pendingScan.data?.[0]?.result === "pending_approval", pendingScan.error?.message ?? pendingScan.data?.[0]?.result);
+
+    // Kursi terakhir diperebutkan dua pengajuan bersamaan
+    const lastSeat = opts.data.find((o) => o.seats_left === 1);
+    if (lastSeat) {
+      const race = await Promise.all([request(parent, alyaB.id, lastSeat.session_id), request(admin, balqisB.id, lastSeat.session_id)]);
+      const wins = race.filter((r) => !r.error);
+      const full = race.filter((r) => r.error?.message === "session_full");
+      const capacity = (await admin.from("sessions").select("capacity").eq("id", lastSeat.session_id).single()).data.capacity;
+      check("kursi terakhir hanya didapat satu anak", wins.length === 1 && full.length === 1 && (await seatsTaken(lastSeat.session_id)) === capacity, `menang ${wins.length}, penuh ${full.length}, terisi ${await seatsTaken(lastSeat.session_id)}/${capacity}`);
+
+      const winner = race[0].error ? { client: admin, id: race[1].data } : { client: parent, id: race[0].data };
+      const withdrawn = await winner.client.rpc("withdraw_reschedule", { p_request_id: winner.id });
+      check("batalkan pengajuan: kursi yang ditahan dilepas", !withdrawn.error && (await seatsTaken(lastSeat.session_id)) === capacity - 1 && (await requestById(winner.id)).status === "withdrawn", err(withdrawn));
+    } else {
+      check("data demo punya sesi dengan satu kursi tersisa", false, "tidak ditemukan");
+    }
+
+    // Diajukan lalu disetujui
+    const req = await request(parent, alyaB.id, target.session_id);
+    const reqRow = req.error ? null : await requestById(req.data);
+    check("pengajuan menahan kursi, booking asal belum berubah", !req.error && (await bookingById(reqRow.to_booking_id))?.status === "pending" && (await bookingById(alyaB.id)).status === "booked", err(req));
+    check("pengajuan kedua untuk booking yang sama ditolak", err(await request(parent, alyaB.id, opts.data[1].session_id)) === "request_exists", err(await request(parent, alyaB.id, opts.data[1].session_id)));
+    for (const [who, client] of [["parent", parent], ["coach", coach]]) {
+      const denied = await client.rpc("decide_reschedule", { p_request_id: req.data, p_approve: true });
+      check(`${who} tidak bisa menyetujui pengajuan`, err(denied) === "not_allowed", err(denied));
+    }
+    const approved = await admin.rpc("decide_reschedule", { p_request_id: req.data, p_approve: true });
+    const newBooking = await bookingById(reqRow.to_booking_id);
+    check("disetujui: booking asal dipindah, kursi baru terisi", !approved.error && (await bookingById(alyaB.id)).status === "moved" && newBooking.status === "booked" && newBooking.kind === "makeup", err(approved));
+    check("keputusan tidak bisa diubah lagi", err(await admin.rpc("decide_reschedule", { p_request_id: req.data, p_approve: false })) === "request_not_pending", "ok");
+    check("booking yang sudah dipindah tidak bisa diajukan lagi", err(await request(parent, alyaB.id, opts.data[1].session_id)) === "not_reschedulable", err(await request(parent, alyaB.id, opts.data[1].session_id)));
+
+    // Murid tetap baru tidak boleh masuk ke slot yang sesinya penuh karena anak pengganti
+    const targetSession = (await admin.from("sessions").select("slot_id, capacity").eq("id", target.session_id).single()).data;
+    if ((await seatsTaken(target.session_id)) === targetSession.capacity) {
+      const temp = (await admin.from("students").insert({ name: "Uji Tahap Tiga", gender: "female" }).select("id").single()).data;
+      const enroll = await admin.rpc("set_student_slot", { p_student_id: temp.id, p_slot_id: targetSession.slot_id });
+      check("slot dengan sesi penuh karena anak pengganti menolak murid tetap baru", err(enroll) === "session_full_makeup", err(enroll));
+    }
+
+    // Diajukan lalu ditolak
+    const ahmadOpts = await parent.rpc("reschedule_options", { p_booking_id: ahmadB.id });
+    const rejectReq = await request(parent, ahmadB.id, ahmadOpts.data[0].session_id);
+    const rejectRow = await requestById(rejectReq.data);
+    const rejected = await admin.rpc("decide_reschedule", { p_request_id: rejectReq.data, p_approve: false, p_note: "Coach berhalangan" });
+    check("ditolak: kursi dilepas, booking asal tetap, catatan tersimpan", !rejected.error && (await bookingById(rejectRow.to_booking_id)) === null && (await bookingById(ahmadB.id)).status === "booked" && (await requestById(rejectReq.data)).note === "Coach berhalangan", err(rejected));
+
+    // Pembatalan sesi oleh B-Splash
+    const fajar = (await admin.from("sessions").select("id, coaches!inner(name)").eq("coaches.name", "Coach Fajar").eq("session_date", ahmadB.sessions.session_date).eq("start_time", "08:00:00").single()).data;
+    const fajarBefore = await seatsTaken(fajar.id);
+    const hold = await request(parent, ahmadB.id, fajar.id);
+    const holdRow = await requestById(hold.data);
+    check("coach tidak bisa membatalkan sesi", err(await coach.rpc("cancel_session", { p_session_id: fajar.id, p_reason: "hujan" })) === "not_allowed", "ok");
+    check("pembatalan sesi butuh alasan", err(await admin.rpc("cancel_session", { p_session_id: fajar.id, p_reason: "   " })) === "reason_required", "ok");
+    const cancelled = await admin.rpc("cancel_session", { p_session_id: fajar.id, p_reason: "Kolam dipakai lomba" });
+    const fajarBookings = (await admin.from("bookings").select("status").eq("session_id", fajar.id)).data;
+    check("sesi dibatalkan: anak yang terjadwal mendapat hak ganti", !cancelled.error && cancelled.data === fajarBefore && fajarBookings.every((b) => b.status === "cancelled"), cancelled.error?.message ?? `${cancelled.data} anak`);
+    check("pengajuan yang menuju sesi itu ditolak otomatis", (await requestById(hold.data)).status === "rejected" && (await bookingById(holdRow.to_booking_id)) === null && (await bookingById(ahmadB.id)).status === "booked", (await requestById(hold.data)).status);
+    check("sesi tidak bisa dibatalkan dua kali", err(await admin.rpc("cancel_session", { p_session_id: fajar.id, p_reason: "lagi" })) === "session_already_cancelled", "ok");
+
+    const hafizB = (await admin.from("bookings").select("id").eq("session_id", fajar.id).eq("student_id", hafiz.id).single()).data;
+    const hafizOpts = await admin.rpc("reschedule_options", { p_booking_id: hafizB.id });
+    const makeup = await request(admin, hafizB.id, hafizOpts.data[0].session_id);
+    const makeupOk = await admin.rpc("decide_reschedule", { p_request_id: makeup.data, p_approve: true });
+    check("hak ganti dari sesi yang dibatalkan bisa dipakai", !makeup.error && !makeupOk.error && (await bookingById(hafizB.id)).status === "cancelled", err(makeup.error ? makeup : makeupOk));
+    check("hak ganti hanya bisa dipakai sekali", err(await request(admin, hafizB.id, hafizOpts.data[1].session_id)) === "already_rescheduled", err(await request(admin, hafizB.id, hafizOpts.data[1].session_id)));
+  } finally {
+    // Kembalikan data demo seperti semula.
+    await admin.from("reschedule_requests").delete().neq("id", ZERO);
+    await admin.from("bookings").delete().eq("kind", "makeup");
+    await admin.from("bookings").update({ status: "booked" }).in("status", ["moved", "cancelled"]);
+    await admin.from("sessions").update({ status: "scheduled", cancel_reason: null, cancelled_at: null, cancelled_by: null }).eq("status", "cancelled");
+    for (const id of created) await admin.from("sessions").delete().eq("id", id);
+    await admin.from("students").delete().eq("name", "Uji Tahap Tiga");
+  }
+}
+
+// --- Pembayaran (tahap 4) -----------------------------------------------------
+{
+  const period = `${new Intl.DateTimeFormat("en-CA", { timeZone: "Asia/Jakarta" }).format(new Date()).slice(0, 7)}-01`;
+  const idOf = async (name) => (await admin.from("students").select("id").eq("name", name).single()).data.id;
+  const alya = await idOf("Alya");
+  const bilal = await idOf("Bilal");
+  const onConflict = { onConflict: "student_id,period" };
+  try {
+    const byParent = await parent.from("payments").upsert({ student_id: alya, period, status: "paid" }, onConflict);
+    check("parent tidak bisa menandai lunas", Boolean(byParent.error), byParent.error?.code ?? "TANPA ERROR");
+    const byCoach = await coach.from("payments").insert({ student_id: alya, period, status: "paid" });
+    check("coach tidak bisa menandai lunas", Boolean(byCoach.error), byCoach.error?.code ?? "TANPA ERROR");
+
+    const paidAt = new Date().toISOString();
+    const byAdmin = await admin.from("payments").upsert([
+      { student_id: alya, period, status: "paid", paid_at: paidAt },
+      { student_id: bilal, period, status: "paid", paid_at: paidAt },
+    ], onConflict);
+    check("admin bisa menandai lunas", !byAdmin.error, byAdmin.error?.message ?? "ok");
+
+    const seen = await parent.from("payments").select("student_id").eq("period", period);
+    check("parent hanya melihat pembayaran anaknya", !seen.error && seen.data.length === 1 && seen.data[0].student_id === alya, seen.error?.message ?? `${seen.data.length} baris`);
+    check("coach tidak melihat pembayaran", (await count(coach, "payments")) === 0, String(await count(coach, "payments")));
+
+    const undone = await admin.from("payments").upsert({ student_id: alya, period, status: "unpaid", paid_at: null }, onConflict);
+    const rows = (await admin.from("payments").select("status").eq("student_id", alya).eq("period", period)).data;
+    check("membatalkan lunas memperbarui baris yang sama", !undone.error && rows.length === 1 && rows[0].status === "unpaid", undone.error?.message ?? `${rows.length} baris, ${rows[0]?.status}`);
+
+    const midMonth = await admin.from("payments").insert({ student_id: alya, period: `${period.slice(0, 8)}15`, status: "paid" });
+    check("periode pembayaran harus tanggal 1", Boolean(midMonth.error), midMonth.error?.code ?? "TANPA ERROR");
+  } finally {
+    await admin.from("payments").delete().in("student_id", [alya, bilal]);
+  }
+}
+
 for (const r of results) console.log(`${r.pass ? "LULUS" : "GAGAL"}  ${r.name}  [${r.detail}]`);
 console.log(`\n${results.filter((r) => r.pass).length}/${results.length} lulus`);
 process.exit(results.every((r) => r.pass) ? 0 : 1);

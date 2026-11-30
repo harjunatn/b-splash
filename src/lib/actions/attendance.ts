@@ -75,6 +75,12 @@ export async function checkInByQr(
             ? `Jadwalnya hari ini pukul ${formatTime(row.other_start_time)} dengan ${row.other_coach_name}.`
             : "Anak ini tidak punya jadwal di tanggal ini.",
       };
+    case "pending_approval":
+      return {
+        tone: "warning",
+        title: `${row.student_name} belum disetujui pindah ke sesi ini`,
+        detail: "Minta admin menyetujui pengajuannya dulu, lalu scan lagi.",
+      };
     case "unknown_qr":
       return {
         tone: "error",

@@ -611,6 +611,10 @@ export type Database = {
           unmarked: number
         }[]
       }
+      cancel_session: {
+        Args: { p_reason: string; p_session_id: string }
+        Returns: number
+      }
       check_in: {
         Args: { p_qr_token: string; p_session_id: string }
         Returns: {
@@ -625,6 +629,10 @@ export type Database = {
       claim_invite: {
         Args: { p_token: string }
         Returns: Database["public"]["Enums"]["user_role"]
+      }
+      decide_reschedule: {
+        Args: { p_approve: boolean; p_note?: string; p_request_id: string }
+        Returns: undefined
       }
       invite_preview: {
         Args: { p_token: string }
@@ -649,11 +657,29 @@ export type Database = {
         Args: { p_student_id: string }
         Returns: undefined
       }
+      request_reschedule: {
+        Args: { p_booking_id: string; p_target_session_id: string }
+        Returns: string
+      }
+      reschedule_options: {
+        Args: { p_booking_id: string }
+        Returns: {
+          coach_name: string
+          seats_left: number
+          session_date: string
+          session_id: string
+          start_time: string
+        }[]
+      }
       set_student_slot: {
         Args: { p_slot_id: string; p_student_id: string }
         Returns: undefined
       }
       undo_check_in: { Args: { p_booking_id: string }; Returns: undefined }
+      withdraw_reschedule: {
+        Args: { p_request_id: string }
+        Returns: undefined
+      }
     }
     Enums: {
       booking_kind: "regular" | "makeup"

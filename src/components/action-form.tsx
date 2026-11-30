@@ -49,7 +49,10 @@ export function ActionForm({
         const next = await action(formData);
         setResult(next);
         if (next.ok && resetOnSuccess) form.reset();
-      } catch {
+      } catch (error) {
+        // Kegagalan tak terduga (jaringan putus, server error) dicatat supaya
+        // bisa dilacak, karena pengguna hanya melihat pesan umum.
+        console.error("Aksi form gagal:", error);
         setResult({ ok: false, message: "Terjadi kesalahan. Coba lagi." });
       }
     });

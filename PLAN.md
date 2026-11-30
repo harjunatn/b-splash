@@ -1,6 +1,6 @@
 # B-Splash — Plan Aplikasi Les Renang
 
-Disusun 29 November 2026. Status: tahap 0 (fondasi), tahap 1 (jadwal), dan tahap 2 (absensi QR) selesai. Tahap 3 belum dimulai. Cara menjalankan ada di [README.md](README.md).
+Disusun 29 November 2026. Status: tahap 0 (fondasi), tahap 1 (jadwal), tahap 2 (absensi QR), tahap 3 (reschedule), dan tahap 4 (pembayaran dan perapian) selesai. Yang tersisa adalah deploy dan presentasi ke B-Splash. Cara menjalankan ada di [README.md](README.md).
 
 ## 1. Tujuan
 
@@ -155,17 +155,18 @@ Operasi yang rawan bentrok dibuat sebagai Postgres function dan dipanggil lewat 
 | `sync_schedule(from, until)` | Membuat sesi dari slot, membuat booking dari enrollment, dan menghapus booking mendatang yang pendaftarannya sudah tidak berlaku. Aman dijalankan berulang. Berjalan harian lewat `pg_cron` dan tiap kali slot, pendaftaran, atau status murid berubah. |
 | `refresh_schedule()` | Khusus admin. Menjalankan `sync_schedule` dari tombol "Perbarui jadwal". |
 | `set_student_slot(student, slot)` | Khusus admin. Memindahkan murid ke slot tetap lain dalam satu transaksi. Kalau slot tujuan penuh atau gender coach tidak cocok, slot lama tetap berlaku. |
-| `request_reschedule(booking, target_session)` | Memeriksa semua syarat, lalu menahan kursi. |
-| `decide_reschedule(request, approve, note)` | Khusus admin. Menyetujui atau menolak. |
+| `reschedule_options(booking)` | Daftar sesi pengganti yang boleh dipilih beserta sisa kursinya. Orang tua tidak bisa membaca booking anak lain, jadi hitungannya dilakukan di sini. |
+| `request_reschedule(booking, target_session)` | Memeriksa semua syarat, lalu menahan kursi. Baris sesi tujuan dikunci supaya kursi terakhir hanya didapat satu anak. |
+| `decide_reschedule(request, approve, note)` | Khusus admin. Menyetujui (booking asal jadi `moved`, kursi yang ditahan jadi `booked`) atau menolak (kursi dilepas). |
 | `withdraw_reschedule(request)` | Orang tua membatalkan pengajuan yang masih menunggu. |
 | `check_in(qr_token, session)` | Absen lewat scan. Mengembalikan hasilnya (hadir, sudah tercatat, bukan di sesi ini, QR tidak dikenal) supaya layar scan bisa menampilkan warna yang sesuai. |
 | `check_in_manual(booking)` | Absen manual oleh coach atau admin. |
 | `undo_check_in(booking)` | Membatalkan absen yang salah. |
 | `regenerate_qr_token(student)` | Khusus admin. Membuat QR baru, misalnya saat kartu hilang. |
 | `attendance_recap(from, to)` | Jumlah hadir dan tidak hadir per murid dalam satu rentang tanggal. |
-| `cancel_session(session, reason)` | Khusus admin. Membatalkan sesi dan memberi hak ganti. |
+| `cancel_session(session, reason)` | Khusus admin. Membatalkan sesi, memberi hak ganti ke anak yang terjadwal, dan menolak pengajuan yang menuju sesi itu. |
 | `claim_invite(token)` | Menghubungkan akun baru ke anak atau ke data coach. |
-| `close_past_sessions()` | Harian pukul 00.10 WIB. Menandai `missed` untuk anak yang tidak diabsen. Mengedaluwarsakan pengajuan reschedule menyusul di tahap 3. |
+| `close_past_sessions()` | Harian pukul 00.10 WIB. Mengedaluwarsakan pengajuan yang sesi tujuannya sudah lewat, lalu menandai `missed` untuk anak yang tidak diabsen. |
 
 ### Akses data (Row Level Security)
 
@@ -266,6 +267,40 @@ Yang belum teruji di tahap 2:
 
 - Scan dengan kamera HP sungguhan. Alurnya sudah diuji di browser laptop dengan kamera tiruan, tapi kamera HP butuh alamat HTTPS, jadi baru bisa dicoba setelah aplikasi di-deploy.
 - Pembaca QR cadangan (jsQR) untuk browser tanpa pembaca bawaan, misalnya Safari di iPhone, baru diuji di luar browser.
+
+### Hasil tahap 3 (selesai 30 November 2026)
+
+- Orang tua bisa mengajukan pindah jadwal dari halaman Jadwal. Yang tampil hanya sesi dengan coach segender, masih punya kursi, dari besok sampai 14 hari setelah sesi asal.
+- Kursi di sesi tujuan langsung ditahan. Dua pengajuan untuk kursi terakhir diproses bergantian, jadi hanya satu yang mendapatkannya.
+- Admin menyetujui atau menolak di halaman Reschedule, dengan catatan opsional. Orang tua bisa membatalkan pengajuan selama masih menunggu.
+- Admin bisa membatalkan sesi dengan alasan. Anak yang terjadwal mendapat hak ganti jadwal tanpa batas H-1, satu kali, sampai 14 hari setelah sesi itu.
+- Tombol WhatsApp: orang tua mengabari admin setelah mengajukan, dan admin mengabari orang tua setelah memutuskan atau membatalkan sesi.
+- Pengajuan yang belum diputuskan sampai sesi tujuannya lewat kedaluwarsa otomatis pada malam berikutnya.
+- Murid tetap baru ditolak masuk ke slot yang punya sesi penuh karena anak pengganti, supaya tidak ada sesi berisi 6 anak.
+- `npm run test:access` sekarang menguji 92 aturan.
+
+Batasan yang perlu diketahui:
+
+- Sesi yang sudah dibatalkan tidak bisa diaktifkan lagi dari aplikasi.
+- Anak tidak bisa pindah kembali ke sesi yang pernah ditinggalkannya.
+- Nomor WhatsApp orang tua belum disimpan, jadi tombol "Kabari orang tua" membuka WhatsApp tanpa penerima dan admin memilih kontaknya sendiri.
+- Tombol WhatsApp belum dicoba sampai benar-benar terkirim.
+
+### Hasil tahap 4 (selesai 30 November 2026)
+
+- Admin menandai lunas atau belum per murid per bulan di halaman Pembayaran, dengan saringan dan pilihan bulan. Orang tua melihat status bulan berjalan di kartu tiap anak.
+- Belum lunas hanya tampil sebagai status dan tidak memblokir apa pun.
+- Rekap absensi dan status pembayaran bisa diunduh sebagai CSV per bulan.
+- Ringkasan admin menampilkan jumlah sesi hari ini, murid yang belum lunas bulan ini, dan pengajuan pindah jadwal yang menunggu.
+- Aplikasi punya manifest dan ikon, jadi bisa dipasang ke layar utama HP. Ikonnya motif ombak berwarna B-Splash, bukan logo resmi.
+- `vercel.json` mengarahkan server aplikasi ke Tokyo, dekat dengan database.
+- `npm run test:access` sekarang menguji 99 aturan.
+
+Yang belum ada atau belum teruji:
+
+- Deploy ke Vercel dikerjakan pemilik project dan belum selesai saat catatan ini ditulis.
+- Pemasangan ke layar utama belum dicoba di HP sungguhan.
+- Tidak ada mode offline. Aplikasi tetap butuh internet.
 
 Pengujian difokuskan ke function database (kapasitas, gender, H-1, batas 14 hari) terhadap project Supabase development, ditambah tes end-to-end untuk tiga alur utama: absensi, reschedule, dan approval.
 
