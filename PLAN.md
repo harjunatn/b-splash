@@ -1,6 +1,6 @@
 # B-Splash — Plan Aplikasi Les Renang
 
-Disusun 29 November 2026. Status: tahap 0 (fondasi) selesai, tahap 1 belum dimulai. Cara menjalankan ada di [README.md](README.md).
+Disusun 29 November 2026. Status: tahap 0 (fondasi) dan tahap 1 (jadwal) selesai, tahap 2 belum dimulai. Cara menjalankan ada di [README.md](README.md).
 
 ## 1. Tujuan
 
@@ -42,6 +42,7 @@ Satu akun orang tua bisa punya beberapa anak, dan satu anak bisa punya lebih dar
 - **Batas sesi pengganti:** mulai besok sampai 14 hari setelah sesi asal, boleh melewati pergantian bulan.
 - **Belum lunas:** hanya tampil sebagai status, tidak memblokir absensi atau reschedule.
 - **Zona waktu:** Asia/Jakarta (WIB).
+- **Satu slot tetap per murid:** tiap anak hanya punya satu jadwal mingguan. Paket dua kali seminggu belum didukung.
 
 ## 4. Alur utama
 
@@ -151,7 +152,9 @@ Operasi yang rawan bentrok dibuat sebagai Postgres function dan dipanggil lewat 
 
 | Function | Tugas |
 |---|---|
-| `generate_sessions(until)` | Membuat sesi dari slot dan booking dari enrollment. Aman dijalankan berulang. Dijalankan harian dengan `pg_cron` dan bisa dipicu admin. |
+| `sync_schedule(from, until)` | Membuat sesi dari slot, membuat booking dari enrollment, dan menghapus booking mendatang yang pendaftarannya sudah tidak berlaku. Aman dijalankan berulang. Berjalan harian lewat `pg_cron` dan tiap kali slot, pendaftaran, atau status murid berubah. |
+| `refresh_schedule()` | Khusus admin. Menjalankan `sync_schedule` dari tombol "Perbarui jadwal". |
+| `set_student_slot(student, slot)` | Khusus admin. Memindahkan murid ke slot tetap lain dalam satu transaksi. Kalau slot tujuan penuh atau gender coach tidak cocok, slot lama tetap berlaku. |
 | `request_reschedule(booking, target_session)` | Memeriksa semua syarat, lalu menahan kursi. |
 | `decide_reschedule(request, approve, note)` | Khusus admin. Menyetujui atau menolak. |
 | `withdraw_reschedule(request)` | Orang tua membatalkan pengajuan yang masih menunggu. |
@@ -178,13 +181,14 @@ Data anak yang disimpan dibuat minimal: nama dan gender saja. Tidak ada foto di 
 | | `/anak/[id]` | Kartu QR, riwayat hadir |
 | | `/jadwal` | Pertemuan mendatang, tombol reschedule |
 | | `/reschedule/[bookingId]` | Pilih sesi pengganti |
-| Coach | `/coach` | Sesi hari ini |
+| Coach | `/coach` | Sesi mendatang, sesi hari ini ditandai |
 | | `/coach/sesi/[id]` | Daftar murid, scan, absen manual |
 | | `/coach/jadwal` | Jadwal mingguan |
 | Admin | `/admin` | Pengajuan menunggu, sesi hari ini, belum lunas |
 | | `/admin/reschedule` | Setujui atau tolak |
 | | `/admin/murid`, `/admin/coach` | Kelola data dan undangan |
-| | `/admin/jadwal` | Kelola slot, enrollment, pembatalan sesi |
+| | `/admin/jadwal` | Sesi per tanggal, pembatalan sesi |
+| | `/admin/slot` | Kelola slot mingguan |
 | | `/admin/pembayaran` | Tandai lunas per bulan |
 | | `/admin/absensi` | Rekap dan export CSV |
 
@@ -230,6 +234,20 @@ Setelah tahap 4: presentasi ke B-Splash, validasi aturan, lalu revisi.
 - Login Google sudah ada kodenya, tapi belum bisa dicoba sampai provider Google diaktifkan di dashboard Supabase.
 - `npm run test:access` menguji 27 aturan akses lewat API Supabase.
 
+### Hasil tahap 1 (selesai 30 November 2026)
+
+- Sesi dan booking dibuat otomatis dari slot mingguan sampai 6 minggu ke depan, diperbarui tiap malam dan tiap kali slot, pendaftaran, atau status murid berubah.
+- Minggu kelima libur: tanggal 29 ke atas tidak dibuatkan sesi.
+- Admin bisa menambah coach, murid, dan slot, mengatur slot tetap murid, menonaktifkan data, dan membuat link undangan yang bisa dikirim lewat WA.
+- Admin, coach, dan orang tua masing-masing punya halaman jadwal per tanggal.
+- `npm run test:access` sekarang menguji 44 aturan, termasuk pemindahan slot dan kegagalannya.
+
+Yang sengaja belum ada di tahap ini:
+
+- Mengubah jam atau kapasitas slot yang sudah ada. Untuk sekarang: buat slot baru, pindahkan muridnya, lalu nonaktifkan slot lama.
+- Sesi yang sudah terbentuk tidak ikut hilang saat slot atau coach dinonaktifkan. Pembatalan sesi baru dibuat di tahap 3.
+- Orang tua belum bisa melihat sisa kursi sesi lain. Itu dibutuhkan untuk reschedule di tahap 3.
+
 Pengujian difokuskan ke function database (kapasitas, gender, H-1, batas 14 hari) terhadap project Supabase development, ditambah tes end-to-end untuk tiga alur utama: absensi, reschedule, dan approval.
 
 ## 10. Di luar cakupan versi pertama
@@ -272,3 +290,36 @@ Cek harga terbaru keduanya sebelum presentasi.
 8. Apakah orang tua bebas memilih coach saat reschedule?
 9. File logo dan panduan warna resmi.
 10. Persetujuan orang tua untuk penyimpanan data anak.
+11. Apakah ada murid yang les lebih dari sekali seminggu?
+12. Kalau slot ditutup, sesi yang sudah terjadwal dibatalkan atau tetap jalan?
+
+## 13. Catatan fitur tambahan
+
+Dicatat 30 November 2026. Belum masuk tahapan mana pun.
+
+### Info event dan banner
+
+B-Splash bisa memasang informasi event di aplikasi, misalnya lomba renang, yang tampil seperti banner.
+
+Pertanyaan yang belum dijawab:
+
+- Siapa yang melihat banner: semua peran, atau hanya orang tua?
+- Isinya apa saja: judul, tanggal, gambar, link pendaftaran?
+- Apakah banner hilang sendiri setelah tanggal tertentu?
+
+### Link registrasi murid baru
+
+Ada link pendaftaran murid baru di aplikasi, menggantikan Google Form yang dipakai sekarang.
+
+Arah yang sudah disepakati (30 November 2026):
+
+- Jalur undangan dari admin tetap dipakai untuk murid yang sudah terdaftar di B-Splash. Registrasi mandiri hanya untuk murid baru.
+- Registrasi mandiri tidak langsung membuat data murid. Pendaftaran disimpan di tabel tersendiri dengan status "menunggu", lalu admin menyetujui atau menolak. Persetujuan admin tetap perlu karena kapasitas slot, aturan gender coach, dan pembayaran.
+- Pendaftar login dengan Google dulu, baru mengisi form. Setelah disetujui, akunnya langsung terhubung ke data anak tanpa link undangan.
+- Halaman "akun belum terhubung" menjadi tempat mengisi pendaftaran dan melihat statusnya.
+- Saat meninjau, admin bisa memilih "hubungkan ke murid yang sudah ada" supaya anak tidak terdaftar dua kali. Aplikasi menandai pendaftaran yang nama atau nomor WA-nya mirip dengan data yang ada.
+
+Pertanyaan yang belum dijawab:
+
+- Data apa yang diisi pendaftar: nama anak, gender, nama dan nomor WA orang tua, pilihan jadwal?
+- Apakah pendaftar boleh memilih slot sendiri, atau admin yang menentukan?

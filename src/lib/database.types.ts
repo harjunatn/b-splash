@@ -616,6 +616,18 @@ export type Database = {
           student_names: string[]
         }[]
       }
+      refresh_schedule: {
+        Args: never
+        Returns: {
+          bookings_created: number
+          bookings_removed: number
+          sessions_created: number
+        }[]
+      }
+      set_student_slot: {
+        Args: { p_slot_id: string; p_student_id: string }
+        Returns: undefined
+      }
     }
     Enums: {
       booking_kind: "regular" | "makeup"

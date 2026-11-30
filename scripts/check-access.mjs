@@ -3,6 +3,7 @@
 //
 // Butuh data demo: npm run demo:setup && npm run db:seed.
 // Angka yang dicek (32 murid, 30 slot, 3 undangan) mengikuti data demo itu.
+// Pengujian jadwal memindahkan satu murid demo lalu mengembalikannya.
 // Tidak mencetak rahasia. Jangan dijalankan ke database berisi data nyata.
 import { createClient } from "@supabase/supabase-js";
 import { readFileSync } from "node:fs";
@@ -93,6 +94,77 @@ check("admin lihat semua profil", (await count(admin, "profiles")) === 4, String
   check("murid laki-laki ditolak di slot coach perempuan", r1.error?.message === "gender_mismatch", r1.error?.message ?? "TANPA ERROR");
   const r2 = await admin.from("enrollments").insert({ student_id: girl.id, slot_id: fullSlot.id });
   check("slot penuh menolak anak ke-6", r2.error?.message === "slot_full", r2.error?.message ?? "TANPA ERROR");
+}
+
+// --- Jadwal (tahap 1) -------------------------------------------------------
+
+const distinctStudents = async (c) => {
+  const { data } = await c.from("bookings").select("student_id");
+  return new Set((data ?? []).map((b) => b.student_id)).size;
+};
+check("parent hanya lihat booking 2 anaknya", (await distinctStudents(parent)) === 2, String(await distinctStudents(parent)));
+check("coach lihat booking semua murid", (await distinctStudents(coach)) === 32, String(await distinctStudents(coach)));
+check("parent bisa baca sesi", (await count(parent, "sessions")) > 0, String(await count(parent, "sessions")));
+{
+  const { data: late } = await admin.from("sessions").select("session_date");
+  const fifthWeek = (late ?? []).filter((s) => Number(s.session_date.slice(8)) > 28).length;
+  check("tidak ada sesi di minggu kelima (tanggal 29+)", fifthWeek === 0, `${fifthWeek} sesi`);
+
+  for (const [who, client] of [["parent", parent], ["coach", coach]]) {
+    const r = await client.rpc("refresh_schedule");
+    check(`${who} tidak bisa refresh_schedule`, r.error?.message === "not_allowed", r.error?.message ?? "TANPA ERROR");
+    const s = await client.rpc("set_student_slot", { p_student_id: "00000000-0000-0000-0000-000000000000", p_slot_id: null });
+    check(`${who} tidak bisa set_student_slot`, s.error?.message === "not_allowed", s.error?.message ?? "TANPA ERROR");
+  }
+
+  const refreshed = await admin.rpc("refresh_schedule");
+  const r0 = refreshed.data?.[0];
+  check("refresh_schedule kedua kali tidak mengubah apa pun", !refreshed.error && r0.sessions_created === 0 && r0.bookings_created === 0 && r0.bookings_removed === 0, refreshed.error?.message ?? JSON.stringify(r0));
+}
+{
+  // Memindahkan slot tetap: booking mendatang ikut pindah, dan kegagalan
+  // tidak meninggalkan murid tanpa slot. Di akhir, murid dikembalikan.
+  const slotOf = async (coachName, day) =>
+    (await admin.from("slots").select("id, coaches!inner(name)").eq("coaches.name", coachName).eq("day_of_week", day).eq("start_time", "08:00:00").single()).data.id;
+  const { data: girl } = await admin.from("students").select("id, enrollments(slot_id)").eq("name", "Zahira").is("enrollments.end_date", null).single();
+  const { data: boy } = await admin.from("students").select("id, enrollments(slot_id)").eq("name", "Zaki").is("enrollments.end_date", null).single();
+  const original = girl.enrollments[0].slot_id;
+  const sunday = await slotOf("Coach Zahra", 0);
+  const fullSlot = await slotOf("Coach Aisyah", 6);
+
+  const daysOf = async (studentId) => {
+    const { data } = await admin.from("bookings").select("status, sessions(session_date)").eq("student_id", studentId).eq("status", "booked");
+    const days = (data ?? []).map((b) => new Date(`${b.sessions.session_date}T00:00:00Z`).getUTCDay());
+    return { total: days.length, saturday: days.filter((d) => d === 6).length, sunday: days.filter((d) => d === 0).length };
+  };
+  const currentSlot = async (studentId) =>
+    (await admin.from("enrollments").select("slot_id").eq("student_id", studentId).is("end_date", null).maybeSingle()).data?.slot_id ?? null;
+
+  const before = await daysOf(girl.id);
+  check("sebelum pindah: semua booking di hari Sabtu", before.total > 0 && before.saturday === before.total, JSON.stringify(before));
+
+  const moved = await admin.rpc("set_student_slot", { p_student_id: girl.id, p_slot_id: sunday });
+  const after = await daysOf(girl.id);
+  check("pindah slot: booking ikut pindah ke Minggu", !moved.error && after.sunday === after.total && after.total === before.total, moved.error?.message ?? JSON.stringify(after));
+
+  const toFull = await admin.rpc("set_student_slot", { p_student_id: girl.id, p_slot_id: fullSlot });
+  check("pindah ke slot penuh ditolak", toFull.error?.message === "slot_full", toFull.error?.message ?? "TANPA ERROR");
+  check("gagal pindah tidak menghapus slot lama", (await currentSlot(girl.id)) === sunday, String(await currentSlot(girl.id)));
+
+  const wrongGender = await admin.rpc("set_student_slot", { p_student_id: boy.id, p_slot_id: sunday });
+  check("pindah ke coach beda gender ditolak", wrongGender.error?.message === "gender_mismatch", wrongGender.error?.message ?? "TANPA ERROR");
+  check("murid itu tetap di slot lamanya", (await currentSlot(boy.id)) === boy.enrollments[0].slot_id, String(await currentSlot(boy.id)));
+
+  const removed = await admin.rpc("set_student_slot", { p_student_id: girl.id, p_slot_id: null });
+  const none = await daysOf(girl.id);
+  check("tanpa slot: booking mendatang dihapus", !removed.error && none.total === 0, removed.error?.message ?? JSON.stringify(none));
+
+  const back = await admin.rpc("set_student_slot", { p_student_id: girl.id, p_slot_id: original });
+  const restored = await daysOf(girl.id);
+  check("kembali ke slot awal: booking Sabtu pulih", !back.error && restored.saturday === before.total && restored.total === before.total, back.error?.message ?? JSON.stringify(restored));
+
+  // Bersihkan riwayat pendaftaran yang dibuat pengujian ini.
+  await admin.from("enrollments").delete().eq("student_id", girl.id).not("end_date", "is", null);
 }
 
 for (const r of results) console.log(`${r.pass ? "LULUS" : "GAGAL"}  ${r.name}  [${r.detail}]`);

@@ -1,6 +1,18 @@
 import type { ReactNode } from "react";
 import { AppShell } from "@/components/app-shell";
 
+const NAV = [
+  { href: "/admin", label: "Ringkasan" },
+  { href: "/admin/jadwal", label: "Sesi" },
+  { href: "/admin/slot", label: "Slot" },
+  { href: "/admin/murid", label: "Murid" },
+  { href: "/admin/coach", label: "Coach" },
+];
+
 export default function AdminLayout({ children }: { children: ReactNode }) {
-  return <AppShell roleLabel="Admin">{children}</AppShell>;
+  return (
+    <AppShell roleLabel="Admin" nav={NAV}>
+      {children}
+    </AppShell>
+  );
 }

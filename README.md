@@ -3,9 +3,10 @@
 Aplikasi les renang B-Splash: jadwal per coach, absensi QR, dan reschedule.
 Rencana lengkap, aturan bisnis, dan tahapan pengerjaan ada di [PLAN.md](PLAN.md).
 
-**Status:** tahap 0 (fondasi) selesai. Sudah ada skema database, login, peran,
-undangan, dan halaman awal untuk admin, coach, dan orang tua. Jadwal per
-tanggal, absensi QR, reschedule, dan pembayaran belum dibuat.
+**Status:** tahap 0 (fondasi) dan tahap 1 (jadwal) selesai. Admin bisa
+mengelola coach, murid, slot, dan undangan. Sesi per tanggal dibuat otomatis,
+dan tiap peran bisa melihat jadwalnya. Absensi QR, reschedule, dan pembayaran
+belum dibuat.
 
 ## Stack
 
@@ -37,7 +38,7 @@ Supabase cloud, tanpa Docker.
 | `npm run db:types` | Membuat ulang `src/lib/database.types.ts` dari skema |
 | `npm run db:seed` | Mengisi data contoh dan akun demo |
 | `npm run demo:setup` | Membuat password dan token demo yang acak |
-| `npm run test:access` | Menguji aturan akses tiap peran lewat API Supabase |
+| `npm run test:access` | Menguji aturan akses dan aturan jadwal lewat API Supabase |
 
 Setelah menulis migration baru di `supabase/migrations`, jalankan
 `npm run db:push` lalu `npm run db:types`.
@@ -71,19 +72,33 @@ tombol Google belum muncul, tunggu sebentar atau restart `npm run dev`.
 ## Struktur
 
 ```
-src/app/(parent)     Halaman orang tua ("/")
-src/app/coach        Halaman coach
-src/app/admin        Halaman admin
+src/app/(parent)     Halaman orang tua: anak ("/") dan jadwal
+src/app/coach        Halaman coach: sesi mendatang dan slot mingguan
+src/app/admin        Halaman admin: ringkasan, sesi, slot, murid, coach
 src/app/login        Login Google dan login demo
 src/app/invite       Menerima undangan
 src/app/auth         Callback login Google
 src/lib/supabase     Klien Supabase untuk browser, server, dan proxy
 src/lib/auth.ts      Akun yang sedang login dan pengecekan peran
-src/lib/actions      Server Action
+src/lib/actions      Server Action (login dan aksi admin)
+src/lib/dates.ts     Tanggal dalam WIB
 src/proxy.ts         Menyegarkan sesi dan mengalihkan yang belum login
 supabase/migrations  Skema, RLS, dan fungsi database
 supabase/seed.sql    Data contoh
 ```
+
+## Cara kerja jadwal
+
+- **Slot** adalah pola mingguan (coach, hari, jam). **Sesi** adalah pertemuan
+  nyata per tanggal, dan **booking** adalah satu anak di satu sesi.
+- Fungsi database `private.sync_schedule()` membuat sesi dan booking sampai
+  6 minggu ke depan. Fungsi ini berjalan tiap malam pukul 00.05 WIB lewat
+  `pg_cron`, dan otomatis tiap kali slot, pendaftaran, atau status murid
+  berubah.
+- Tanggal 29 ke atas tidak dibuatkan sesi, supaya tiap slot tepat 4 pertemuan
+  per bulan.
+- "Hari ini" selalu dihitung dalam WIB, baik di database (`private.today()`)
+  maupun di aplikasi (`src/lib/dates.ts`).
 
 ## Catatan Next.js 16
 

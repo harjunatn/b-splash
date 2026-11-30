@@ -3,31 +3,32 @@ import { Suspense } from "react";
 import {
   EmptyState,
   PageHeading,
-  Panel,
   PanelsSkeleton,
 } from "@/components/page-parts";
+import { SessionCard } from "@/components/session-card";
 import { Badge } from "@/components/ui/badge";
 import { requireRole } from "@/lib/auth";
-import { dayName, formatTime } from "@/lib/format";
+import { formatDateLong, todayInJakarta } from "@/lib/dates";
+import { groupBy, occupiesSeat } from "@/lib/schedule";
 import { createClient } from "@/lib/supabase/server";
 
-export const metadata: Metadata = { title: "Jadwal mengajar" };
+export const metadata: Metadata = { title: "Sesi mengajar" };
 
-export default function CoachHomePage() {
+export default function CoachSessionsPage() {
   return (
     <>
       <PageHeading
-        title="Jadwal mengajar"
-        description="Slot mingguan dan murid tetap di tiap slot."
+        title="Sesi mengajar"
+        description="Pertemuan mendatang dan murid di tiap sesi."
       />
       <Suspense fallback={<PanelsSkeleton count={3} />}>
-        <CoachSlots />
+        <UpcomingSessions />
       </Suspense>
     </>
   );
 }
 
-async function CoachSlots() {
+async function UpcomingSessions() {
   const user = await requireRole("coach");
 
   const supabase = await createClient();
@@ -45,58 +46,53 @@ async function CoachSlots() {
     );
   }
 
-  const { data: slots, error } = await supabase
-    .from("slots")
+  const today = todayInJakarta();
+  const { data: sessions, error } = await supabase
+    .from("sessions")
     .select(
-      "id, day_of_week, start_time, capacity, enrollments(id, students(name))",
+      "id, session_date, start_time, capacity, bookings(id, status, students(name))",
     )
     .eq("coach_id", coach.id)
-    .eq("active", true)
-    .is("enrollments.end_date", null)
+    .eq("status", "scheduled")
+    .gte("session_date", today)
+    .order("session_date")
     .order("start_time");
 
   if (error) {
     return <EmptyState>Jadwal tidak bisa dimuat. Coba muat ulang.</EmptyState>;
   }
-  if (slots.length === 0) {
-    return <EmptyState>Belum ada slot mengajar.</EmptyState>;
+  if (sessions.length === 0) {
+    return <EmptyState>Belum ada sesi mendatang.</EmptyState>;
   }
 
-  // Urutkan mulai Senin, supaya Sabtu dan Minggu berdekatan di akhir.
-  const sorted = [...slots].sort(
-    (a, b) =>
-      ((a.day_of_week + 6) % 7) - ((b.day_of_week + 6) % 7) ||
-      a.start_time.localeCompare(b.start_time),
-  );
-
   return (
-    <ul className="grid gap-3">
-      {sorted.map((slot) => {
-        const names = slot.enrollments
-          .map((enrollment) => enrollment.students.name)
-          .sort((a, b) => a.localeCompare(b, "id"));
-        const isFull = names.length >= slot.capacity;
-
-        return (
-          <li key={slot.id}>
-            <Panel className="space-y-2">
-              <div className="flex items-center justify-between gap-3">
-                <h2 className="text-lg font-semibold">
-                  {dayName(slot.day_of_week)}, {formatTime(slot.start_time)}
-                </h2>
-                <Badge variant={isFull ? "default" : "secondary"}>
-                  {names.length}/{slot.capacity} anak
-                </Badge>
-              </div>
-              <p className="text-sm text-muted-foreground">
-                {names.length > 0
-                  ? names.join(", ")
-                  : "Belum ada murid tetap di slot ini."}
-              </p>
-            </Panel>
-          </li>
-        );
-      })}
-    </ul>
+    <div className="space-y-6">
+      {groupBy(sessions, (session) => session.session_date).map(
+        ([date, daySessions]) => (
+          <section key={date} aria-labelledby={`date-${date}`} className="space-y-3">
+            <div className="flex items-center gap-2">
+              <h2 id={`date-${date}`} className="text-lg font-semibold">
+                {formatDateLong(date)}
+              </h2>
+              {date === today ? <Badge>Hari ini</Badge> : null}
+            </div>
+            <ul className="grid gap-3">
+              {daySessions.map((session) => (
+                <li key={session.id}>
+                  <SessionCard
+                    startTime={session.start_time}
+                    names={session.bookings
+                      .filter((b) => occupiesSeat(b.status))
+                      .map((b) => b.students.name)}
+                    capacity={session.capacity}
+                    emptyText="Belum ada murid di sesi ini."
+                  />
+                </li>
+              ))}
+            </ul>
+          </section>
+        ),
+      )}
+    </div>
   );
 }

@@ -8,6 +8,7 @@ import {
 } from "@/components/page-parts";
 import { Badge } from "@/components/ui/badge";
 import { requireRole } from "@/lib/auth";
+import { formatDateLong, todayInJakarta } from "@/lib/dates";
 import { dayName, formatTime, genderLabel } from "@/lib/format";
 import { createClient } from "@/lib/supabase/server";
 
@@ -26,7 +27,7 @@ export default function ParentHomePage() {
     <>
       <PageHeading
         title="Anak saya"
-        description="Jadwal tetap les renang tiap anak."
+        description="Jadwal tetap dan pertemuan berikutnya tiap anak."
       />
       <Suspense fallback={<PanelsSkeleton />}>
         <ChildrenList />
@@ -38,21 +39,35 @@ export default function ParentHomePage() {
 async function ChildrenList() {
   await requireRole("parent");
 
-  // RLS hanya mengembalikan anak yang terhubung ke akun ini.
+  // RLS hanya mengembalikan anak dan booking yang terhubung ke akun ini.
   const supabase = await createClient();
-  const { data: students, error } = await supabase
-    .from("students")
-    .select(
-      "id, name, gender, enrollments(id, slots(day_of_week, start_time, coaches(name)))",
-    )
-    .eq("active", true)
-    .is("enrollments.end_date", null)
-    .order("name");
+  const today = todayInJakarta();
+  const [students, upcoming] = await Promise.all([
+    supabase
+      .from("students")
+      .select(
+        "id, name, gender, enrollments(id, slots(day_of_week, start_time, coaches(name)))",
+      )
+      .eq("active", true)
+      .is("enrollments.end_date", null)
+      .order("name"),
+    supabase
+      .from("sessions")
+      .select(
+        "id, session_date, start_time, coaches(name), bookings!inner(student_id, status)",
+      )
+      .eq("status", "scheduled")
+      .gte("session_date", today)
+      .in("bookings.status", ["booked", "pending"])
+      .order("session_date")
+      .order("start_time")
+      .limit(60),
+  ]);
 
-  if (error) {
+  if (students.error) {
     return <EmptyState>Data anak tidak bisa dimuat. Coba muat ulang.</EmptyState>;
   }
-  if (students.length === 0) {
+  if (students.data.length === 0) {
     return (
       <EmptyState>
         Belum ada anak yang terhubung ke akun ini. Hubungi admin B-Splash.
@@ -60,46 +75,63 @@ async function ChildrenList() {
     );
   }
 
+  // Sesi sudah terurut, jadi sesi pertama yang memuat seorang anak adalah
+  // pertemuan berikutnya untuk anak itu.
+  const nextSession = (studentId: string) =>
+    upcoming.data?.find((session) =>
+      session.bookings.some((b) => b.student_id === studentId),
+    );
+
   return (
     <ul className="grid gap-3">
-      {students.map((student, index) => (
-        <li key={student.id}>
-          <Panel className="flex items-start gap-3">
-            <span
-              aria-hidden="true"
-              className={`flex size-11 shrink-0 items-center justify-center rounded-full font-heading text-lg font-semibold text-white ${AVATAR_COLORS[index % AVATAR_COLORS.length]}`}
-            >
-              {student.name.charAt(0)}
-            </span>
-            <div className="min-w-0 flex-1 space-y-1.5">
-              <div className="flex flex-wrap items-center gap-2">
-                <h2 className="text-lg font-semibold">{student.name}</h2>
-                <Badge variant="outline">{genderLabel(student.gender)}</Badge>
+      {students.data.map((student, index) => {
+        const next = nextSession(student.id);
+
+        return (
+          <li key={student.id}>
+            <Panel className="flex items-start gap-3">
+              <span
+                aria-hidden="true"
+                className={`flex size-11 shrink-0 items-center justify-center rounded-full font-heading text-lg font-semibold text-white ${AVATAR_COLORS[index % AVATAR_COLORS.length]}`}
+              >
+                {student.name.charAt(0)}
+              </span>
+              <div className="min-w-0 flex-1 space-y-2">
+                <div className="flex flex-wrap items-center gap-2">
+                  <h2 className="text-lg font-semibold">{student.name}</h2>
+                  <Badge variant="outline">{genderLabel(student.gender)}</Badge>
+                </div>
+
+                <dl className="space-y-1.5 text-sm">
+                  <div>
+                    <dt className="text-muted-foreground">Jadwal tetap</dt>
+                    <dd className="font-semibold">
+                      {student.enrollments.length === 0
+                        ? "Belum punya jadwal tetap"
+                        : student.enrollments
+                            .map(
+                              (e) =>
+                                `${dayName(e.slots.day_of_week)}, ${formatTime(e.slots.start_time)} · ${e.slots.coaches.name}`,
+                            )
+                            .join("; ")}
+                    </dd>
+                  </div>
+                  <div>
+                    <dt className="text-muted-foreground">
+                      Pertemuan berikutnya
+                    </dt>
+                    <dd className="font-semibold">
+                      {next
+                        ? `${formatDateLong(next.session_date)}, ${formatTime(next.start_time)}`
+                        : "Belum ada pertemuan terjadwal"}
+                    </dd>
+                  </div>
+                </dl>
               </div>
-              {student.enrollments.length === 0 ? (
-                <p className="text-sm text-muted-foreground">
-                  Belum punya jadwal tetap.
-                </p>
-              ) : (
-                <ul className="space-y-0.5 text-sm">
-                  {student.enrollments.map((enrollment) => (
-                    <li key={enrollment.id}>
-                      <span className="font-semibold">
-                        {dayName(enrollment.slots.day_of_week)},{" "}
-                        {formatTime(enrollment.slots.start_time)}
-                      </span>
-                      <span className="text-muted-foreground">
-                        {" "}
-                        · {enrollment.slots.coaches.name}
-                      </span>
-                    </li>
-                  ))}
-                </ul>
-              )}
-            </div>
-          </Panel>
-        </li>
-      ))}
+            </Panel>
+          </li>
+        );
+      })}
     </ul>
   );
 }

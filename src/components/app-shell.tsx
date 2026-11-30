@@ -1,5 +1,10 @@
 import { Suspense, type ReactNode } from "react";
 import { Wordmark } from "@/components/brand/wordmark";
+import {
+  NavTabs,
+  NavTabsSkeleton,
+  type NavItem,
+} from "@/components/nav-tabs";
 import { SubmitButton } from "@/components/submit-button";
 import { Badge } from "@/components/ui/badge";
 import { signOut } from "@/lib/actions/auth";
@@ -11,9 +16,11 @@ import { getCurrentUser } from "@/lib/auth";
  */
 export function AppShell({
   roleLabel,
+  nav,
   children,
 }: {
   roleLabel?: string;
+  nav?: NavItem[];
   children: ReactNode;
 }) {
   return (
@@ -33,6 +40,11 @@ export function AppShell({
           </Suspense>
         </div>
         <BrandStripe />
+        {nav ? (
+          <Suspense fallback={<NavTabsSkeleton count={nav.length} />}>
+            <NavTabs items={nav} />
+          </Suspense>
+        ) : null}
       </header>
 
       <main className="mx-auto w-full max-w-3xl flex-1 px-4 py-6">
