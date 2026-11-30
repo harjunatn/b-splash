@@ -1,5 +1,6 @@
 import type { Metadata } from "next";
 import { Suspense } from "react";
+import { EventBanners } from "@/components/events/event-banners";
 import {
   EmptyState,
   PageHeading,
@@ -22,20 +23,29 @@ export default function CoachSessionsPage() {
         description="Pertemuan mendatang dan murid di tiap sesi."
       />
       <Suspense fallback={<PanelsSkeleton count={3} />}>
-        <UpcomingSessions />
+        <CoachHome />
       </Suspense>
     </>
   );
 }
 
-async function UpcomingSessions() {
+async function CoachHome() {
   const user = await requireRole("coach");
 
+  return (
+    <>
+      <EventBanners basePath="/coach/event" />
+      <UpcomingSessions userId={user.id} />
+    </>
+  );
+}
+
+async function UpcomingSessions({ userId }: { userId: string }) {
   const supabase = await createClient();
   const { data: coach } = await supabase
     .from("coaches")
     .select("id")
-    .eq("profile_id", user.id)
+    .eq("profile_id", userId)
     .maybeSingle();
 
   if (!coach) {

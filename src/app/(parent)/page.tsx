@@ -1,6 +1,7 @@
 import type { Metadata } from "next";
 import Link from "next/link";
 import { Suspense } from "react";
+import { EventBanners } from "@/components/events/event-banners";
 import {
   EmptyState,
   PageHeading,
@@ -12,6 +13,7 @@ import { buttonVariants } from "@/components/ui/button";
 import { requireRole } from "@/lib/auth";
 import { formatDateLong, monthRange, todayInJakarta } from "@/lib/dates";
 import { dayName, formatSessionTime, genderLabel } from "@/lib/format";
+import { hasStartedBy } from "@/lib/payments";
 import { createClient } from "@/lib/supabase/server";
 
 export const metadata: Metadata = { title: "Anak saya" };
@@ -32,15 +34,44 @@ export default function ParentHomePage() {
         description="Jadwal tetap, pertemuan berikutnya, dan status pembayaran tiap anak."
       />
       <Suspense fallback={<PanelsSkeleton />}>
-        <ChildrenList />
+        <ParentHome />
       </Suspense>
     </>
   );
 }
 
-async function ChildrenList() {
+async function ParentHome() {
   await requireRole("parent");
 
+  return (
+    <>
+      <EventBanners basePath="/event" />
+      <ChildrenList />
+      <SiblingRegistration />
+    </>
+  );
+}
+
+/** Tautan untuk mendaftarkan anak lain, dengan jumlah yang masih menunggu. */
+async function SiblingRegistration() {
+  const supabase = await createClient();
+  // RLS hanya mengembalikan pendaftaran dari akun ini.
+  const { count } = await supabase
+    .from("registrations")
+    .select("id", { count: "exact", head: true })
+    .eq("status", "pending");
+
+  return (
+    <p className="mt-5 text-center text-sm text-muted-foreground">
+      {count ? `${count} pendaftaran menunggu konfirmasi admin. ` : null}
+      <Link href="/daftar" className="font-semibold text-primary">
+        {count ? "Lihat pendaftaran" : "Daftarkan anak lain"}
+      </Link>
+    </p>
+  );
+}
+
+async function ChildrenList() {
   // RLS hanya mengembalikan anak dan booking yang terhubung ke akun ini.
   const supabase = await createClient();
   const today = todayInJakarta();
@@ -49,7 +80,7 @@ async function ChildrenList() {
     supabase
       .from("students")
       .select(
-        "id, name, gender, enrollments(id, slots(day_of_week, start_time, coaches(name)))",
+        "id, name, gender, enrollments(id, start_date, slots(day_of_week, start_time, coaches(name)))",
       )
       .eq("active", true)
       .is("enrollments.end_date", null)
@@ -65,13 +96,16 @@ async function ChildrenList() {
       .order("session_date")
       .order("start_time")
       .limit(60),
+    // Bulan ini dan sesudahnya: murid baru bisa sudah lunas untuk bulan depan.
     supabase
       .from("payments")
-      .select("student_id")
-      .eq("period", month.from)
+      .select("student_id, period")
+      .gte("period", month.from)
       .eq("status", "paid"),
   ]);
-  const paidStudents = new Set((payments.data ?? []).map((p) => p.student_id));
+  const paidPeriods = new Set(
+    (payments.data ?? []).map((p) => `${p.student_id}:${p.period}`),
+  );
 
   if (students.error) {
     return <EmptyState>Data anak tidak bisa dimuat. Coba muat ulang.</EmptyState>;
@@ -95,6 +129,16 @@ async function ChildrenList() {
     <ul className="grid gap-3">
       {students.data.map((student, index) => {
         const next = nextSession(student.id);
+        // Murid yang baru mulai bulan depan ditagih untuk bulan mulainya,
+        // bukan untuk bulan ini.
+        const firstStart = student.enrollments
+          .map((e) => e.start_date)
+          .sort()[0];
+        const billed =
+          firstStart && !hasStartedBy(student.enrollments, month.to)
+            ? monthRange(firstStart.slice(0, 7))
+            : month;
+        const paid = paidPeriods.has(`${student.id}:${billed.from}`);
 
         return (
           <li key={student.id}>
@@ -137,12 +181,12 @@ async function ChildrenList() {
                   </div>
                   <div>
                     <dt className="text-muted-foreground">
-                      Pembayaran {month.label}
+                      Pembayaran {billed.label}
                     </dt>
                     <dd
-                      className={`font-semibold ${paidStudents.has(student.id) ? "text-bs-green-ink" : "text-bs-red-ink"}`}
+                      className={`font-semibold ${paid ? "text-bs-green-ink" : "text-bs-red-ink"}`}
                     >
-                      {paidStudents.has(student.id) ? "Lunas" : "Belum lunas"}
+                      {paid ? "Lunas" : "Belum lunas"}
                     </dd>
                   </div>
                 </dl>

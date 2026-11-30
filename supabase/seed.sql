@@ -92,4 +92,33 @@ join ranked_slots sl
     when st.rn <= 13 then 3
     else 4
   end
+-- Murid yang sudah punya slot tetap dilewati. ID pendaftarannya bisa berbeda
+-- dari ID seed kalau slotnya pernah dipindah lewat aplikasi.
+where not exists (
+  select 1 from public.enrollments e
+  where e.student_id = st.id and e.end_date is null
+)
 on conflict (id) do nothing;
+
+-- Satu event contoh untuk banner. Tanggalnya selalu tiga minggu dari hari
+-- seed dijalankan, supaya banner tetap tampil saat demo.
+insert into public.events (id, title, body, starts_on, show_until, link_url, link_label)
+values (
+  md5('bsplash:event:lomba')::uuid,
+  'Lomba Renang Antar Murid',
+  E'Lomba persahabatan untuk semua murid B-Splash.\n\nKategori: gaya bebas 25 meter dan estafet.\nBiaya: gratis untuk murid aktif.\nPendaftaran lewat admin paling lambat seminggu sebelum lomba.',
+  (now() at time zone 'Asia/Jakarta')::date + 21,
+  (now() at time zone 'Asia/Jakarta')::date + 21,
+  null,
+  null
+)
+on conflict (id) do update
+  set starts_on = excluded.starts_on,
+      show_until = excluded.show_until;
+
+-- Rekening contoh untuk demo, hanya kalau admin belum mengisinya. Rekening
+-- asli B-Splash sengaja tidak ditulis di sini: admin mengisinya sendiri dari
+-- menu Pendaftaran.
+update public.registration_settings
+set bank_account = 'Bank Contoh 000-000-0000 a.n. Contoh (ganti di menu Pendaftaran)'
+where bank_account = '';

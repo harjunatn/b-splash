@@ -3,6 +3,7 @@ import { ActionForm, FormSubmit } from "@/components/action-form";
 import { Input } from "@/components/ui/input";
 import {
   NativeSelect,
+  NativeSelectOptGroup,
   NativeSelectOption,
 } from "@/components/ui/native-select";
 import type { FormAction } from "@/lib/action-result";
@@ -37,6 +38,21 @@ export function TextInput(props: ComponentProps<typeof Input>) {
   return <Input {...props} className={cn("h-10 bg-card", props.className)} />;
 }
 
+export function TextArea({
+  className,
+  ...props
+}: ComponentProps<"textarea">) {
+  return (
+    <textarea
+      {...props}
+      className={cn(
+        "block min-h-24 w-full rounded-lg border border-input bg-card px-2.5 py-2 text-base transition-colors outline-none placeholder:text-muted-foreground focus-visible:border-ring focus-visible:ring-3 focus-visible:ring-ring/50 md:text-sm",
+        className,
+      )}
+    />
+  );
+}
+
 export function Select({
   className,
   ...props
@@ -49,7 +65,7 @@ export function Select({
   );
 }
 
-export { NativeSelectOption as Option };
+export { NativeSelectOptGroup as OptGroup, NativeSelectOption as Option };
 
 export function GenderSelect() {
   return (

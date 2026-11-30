@@ -1,6 +1,6 @@
 # B-Splash — Plan Aplikasi Les Renang
 
-Disusun 29 November 2026. Status: tahap 0 (fondasi), tahap 1 (jadwal), tahap 2 (absensi QR), tahap 3 (reschedule), dan tahap 4 (pembayaran dan perapian) selesai. Yang tersisa adalah deploy dan presentasi ke B-Splash. Cara menjalankan ada di [README.md](README.md).
+Disusun 29 November 2026. Status: tahap 0 (fondasi), tahap 1 (jadwal), tahap 2 (absensi QR), tahap 3 (reschedule), dan tahap 4 (pembayaran dan perapian) selesai, ditambah dua fitur tambahan: info event dan pendaftaran murid baru. Yang tersisa adalah deploy dan presentasi ke B-Splash. Cara menjalankan ada di [README.md](README.md).
 
 ## 1. Tujuan
 
@@ -17,9 +17,9 @@ Aplikasi ini dibuat oleh orang tua murid untuk **ditawarkan** ke pengelola B-Spl
 
 | Peran | Yang bisa dilakukan |
 |---|---|
-| **Admin** (staf B-Splash) | Kelola coach, murid, slot, dan jadwal. Menyetujui reschedule. Membatalkan sesi. Menandai pembayaran. Melihat rekap absensi. |
-| **Coach** | Melihat sesi dan daftar muridnya. Scan QR untuk absensi. Absen manual. |
-| **Orang tua** | Melihat jadwal anak. Menampilkan QR anak. Mengajukan reschedule. Melihat riwayat hadir dan status bayar. |
+| **Admin** (staf B-Splash) | Kelola coach, murid, slot, dan jadwal. Menyetujui reschedule. Membatalkan sesi. Menandai pembayaran. Melihat rekap absensi. Meninjau pendaftaran murid baru. Memasang info event. |
+| **Coach** | Melihat sesi dan daftar muridnya. Scan QR untuk absensi. Absen manual. Melihat info event. |
+| **Orang tua** | Melihat jadwal anak. Menampilkan QR anak. Mengajukan reschedule. Melihat riwayat hadir dan status bayar. Melihat info event. Mendaftarkan anak sebagai murid baru. |
 
 Satu akun orang tua bisa punya beberapa anak, dan satu anak bisa punya lebih dari satu wali (misalnya ayah dan ibu).
 
@@ -28,11 +28,13 @@ Satu akun orang tua bisa punya beberapa anak, dan satu anak bisa punya lebih dar
 ### Sudah diputuskan
 
 - Satu coach menangani maksimal **5 anak** per sesi.
-- Paket bulanan **4 pertemuan**, seminggu sekali di slot tetap, dibayar per bulan.
+- Paket bulanan **4 pertemuan**, seminggu sekali di slot tetap, dibayar per bulan. Ini **Paket Classic**. B-Splash juga punya **Paket Privat** (1 peserta 1 pelatih, waktu bebas) dan **Paket Prestasi** (3x seminggu: Rabu, Kamis, Sabtu 16.30–18.00). Dari form pendaftaran asli, 30 November 2026.
+- Ada **biaya pendaftaran awal**, dan les **dimulai tiap awal bulan**.
 - Reschedule paling lambat **H-1**: diajukan sebelum pukul 00.00 pada hari sesi asal.
 - Tidak ada kuota reschedule.
 - Reschedule perlu **approval admin**.
-- **Coach bebas dipilih** orang tua, termasuk saat pindah jadwal. Tidak ada aturan gender coach. (Dikoreksi 30 November 2026; sebelumnya gender coach harus sama dengan gender murid.)
+- **Tidak ada aturan gender coach.** (Dikoreksi 30 November 2026; sebelumnya gender coach harus sama dengan gender murid.)
+- **Saat mendaftar, coach ditentukan admin** sesuai jadwal yang masih tersedia, dan bisa diganti nanti sesuai kebutuhan. Pendaftar hanya memilih hari dan jam. Saat pindah jadwal, orang tua tetap memilih sesi pengganti yang sudah termasuk coach-nya.
 - Satu sesi berlangsung **satu jam** dan selalu mulai tepat di jam: 09.00–10.00, 10.00–11.00. Tidak ada sesi yang mulai di tengah jam.
 - Tidak ada level. Coach menyesuaikan dengan kemampuan tiap anak.
 
@@ -54,6 +56,22 @@ Satu akun orang tua bisa punya beberapa anak, dan satu anak bisa punya lebih dar
 3. Orang tua membuka link, masuk dengan akun Google, dan akunnya langsung terhubung ke anaknya.
 
 Coach diundang dengan cara yang sama. Admin pertama didaftarkan manual lewat seed.
+
+Jalur undangan di atas dipakai untuk murid yang **sudah les** di B-Splash. Murid **baru** mendaftar sendiri, menggantikan Google Form:
+
+1. B-Splash membagikan link pendaftaran (`/daftar`). Rincian biaya dan paket terlihat tanpa login.
+2. Orang tua masuk dengan akun Google, lalu melihat rekening tujuan dan sisa kursi tiap hari dan jam (dijumlah dari semua coach di jam itu).
+3. Orang tua transfer sesuai paket (biaya pendaftaran awal + harga paket), lalu mengisi form yang isinya mengikuti form asli B-Splash: data peserta, data orang tua atau wali, paket dan jadwal, tujuan, pengalaman bermain air, kekhususan keadaan, foto peserta, dan bukti transfer.
+4. Pendaftaran berstatus menunggu. Data murid belum dibuat. Kalau admin sudah mengisi link grup WhatsApp, tombol gabung grup muncul di sini.
+5. Admin membuka bukti transfer dan fotonya, lalu memilih salah satu:
+   - **Setujui:** admin menentukan coach dengan memilih slot di hari dan jam pilihan pendaftar. Coach yang kursinya paling longgar terpilih otomatis, dan admin bisa menggantinya. Data murid dibuat dan akun pendaftar jadi orang tua murid itu. Admin memilih mulai awal bulan depan (bawaan) atau mulai sekarang, dan bisa langsung menandai lunas untuk bulan mulainya.
+   - **Hubungkan ke murid yang sudah ada:** dipakai kalau anaknya ternyata sudah les. Akun pendaftar jadi wali murid lama, tanpa membuat murid baru.
+   - **Tolak**, dengan catatan.
+6. Aplikasi menandai pendaftaran yang nama anaknya mirip dengan murid yang ada, atau nomor WA-nya pernah dipakai, supaya anak tidak terdaftar dua kali.
+
+Orang tua yang sudah punya akun bisa mendaftarkan anak lain lewat form yang sama.
+
+Paket Classic memilih hari dan jam, lalu admin menentukan coach-nya. Paket Privat dan Prestasi hanya dicatat sebagai pilihan paket beserta jadwal yang diinginkan, dan jadwalnya diatur admin. Penjadwalan otomatis untuk dua paket itu belum ada: aplikasi masih mengandaikan satu slot per murid dan sesi tepat satu jam, sedangkan Prestasi tiga kali seminggu dan mulai pukul 16.30.
 
 Login Google dipilih karena gratis. OTP lewat SMS atau WA berbayar per pesan.
 
@@ -96,8 +114,12 @@ Admin menandai lunas atau belum per anak per bulan. Tidak ada payment gateway. B
 
 Versi pertama tidak memakai WA API. Sebagai gantinya ada tombol yang membuka WA dengan pesan sudah terisi:
 
-- "Kabari admin" setelah orang tua mengajukan reschedule,
+- "Kabari admin" setelah orang tua mengajukan reschedule atau pendaftaran,
 - "Kabari orang tua" setelah admin memutuskan atau membatalkan sesi.
+
+### 4.7 Info event
+
+Admin memasang info seperti lomba renang: judul, tanggal, deskripsi, link, dan gambar. Info itu tampil sebagai banner di halaman awal orang tua dan coach, dan bisa dibuka untuk melihat isi lengkapnya. Banner hilang sendiri setelah tanggal "tampil sampai" lewat. Admin juga bisa menyembunyikannya lebih awal.
 
 ## 5. Tech stack
 
@@ -132,6 +154,14 @@ Selama belum dipakai B-Splash, isi database boleh dihapus kapan saja. Sebelum mu
 | `bookings` | `id`, `session_id`, `student_id`, `kind` (regular / makeup), `status`, `checked_in_at`, `checked_in_by`, `check_in_method` (qr / manual) |
 | `reschedule_requests` | `id`, `from_booking_id`, `to_booking_id`, `status` (pending / approved / rejected / expired / withdrawn), `decided_by`, `decided_at`, `note` |
 | `payments` | `student_id`, `period` (bulan), `status` (paid / unpaid), `paid_at`, `marked_by`, `note` |
+| `registrations` | `profile_id` (akun pendaftar), data orang tua (`parent_name`, `parent_phone`, `parent_address`), data peserta (`child_name`, `child_gender`, `birth_date`, `age_group`, `occupation`, `jersey_size`), `package_id`, `preferred_day_of_week`, `preferred_start_time`, `schedule_request`, `goal`, `water_experience`, `special_needs`, `note`, `payment_proof_path`, `photo_path`, `status` (pending / approved / rejected / withdrawn), `student_id` (murid hasil persetujuan), `linked_existing`, `decision_note` |
+| `packages` | `code`, `name`, `price` (per bulan), `description`, `picks_slot` (peserta memilih slot, atau jadwal diatur admin), `active`. `students.package_id` mencatat paket tiap murid |
+| `registration_settings` | Satu baris: `registration_fee`, `bank_account`, `notes`, `whatsapp_group_url`, `jersey_chart_url` |
+| `events` | `title`, `body`, `starts_on`, `ends_on`, `show_until`, `link_url`, `link_label`, `image_path`, `image_width`, `image_height`, `published` |
+
+Foto peserta dan bukti transfer disimpan di bucket privat `registration-files`, satu folder per akun pendaftar. Berkas itu hanya bisa dibuka pengunggahnya dan admin, dan admin membukanya lewat tautan sementara.
+
+Gambar event disimpan di Supabase Storage (bucket `event-images`). Gambar diperkecil di browser admin sebelum diunggah, jadi foto besar dari HP tidak membebani halaman orang tua.
 
 Status `bookings`:
 
@@ -154,7 +184,7 @@ Operasi yang rawan bentrok dibuat sebagai Postgres function dan dipanggil lewat 
 |---|---|
 | `sync_schedule(from, until)` | Membuat sesi dari slot, membuat booking dari enrollment, dan menghapus booking mendatang yang pendaftarannya sudah tidak berlaku. Aman dijalankan berulang. Berjalan harian lewat `pg_cron` dan tiap kali slot, pendaftaran, atau status murid berubah. |
 | `refresh_schedule()` | Khusus admin. Menjalankan `sync_schedule` dari tombol "Perbarui jadwal". |
-| `set_student_slot(student, slot)` | Khusus admin. Memindahkan murid ke slot tetap lain dalam satu transaksi. Kalau slot tujuan penuh, slot lama tetap berlaku. |
+| `set_student_slot(student, slot)` | Khusus admin. Memindahkan murid ke slot tetap lain (termasuk mengganti coach) dalam satu transaksi. Kalau slot tujuan penuh, slot lama tetap berlaku. Kalau murid belum mulai les, tanggal mulainya dipertahankan. |
 | `reschedule_options(booking)` | Daftar sesi pengganti yang boleh dipilih beserta sisa kursinya. Orang tua tidak bisa membaca booking anak lain, jadi hitungannya dilakukan di sini. |
 | `request_reschedule(booking, target_session)` | Memeriksa semua syarat, lalu menahan kursi. Baris sesi tujuan dikunci supaya kursi terakhir hanya didapat satu anak. |
 | `decide_reschedule(request, approve, note)` | Khusus admin. Menyetujui (booking asal jadi `moved`, kursi yang ditahan jadi `booked`) atau menolak (kursi dilepas). |
@@ -166,6 +196,12 @@ Operasi yang rawan bentrok dibuat sebagai Postgres function dan dipanggil lewat 
 | `attendance_recap(from, to)` | Jumlah hadir dan tidak hadir per murid dalam satu rentang tanggal. |
 | `cancel_session(session, reason)` | Khusus admin. Membatalkan sesi, memberi hak ganti ke anak yang terjadwal, dan menolak pengajuan yang menuju sesi itu. |
 | `claim_invite(token)` | Menghubungkan akun baru ke anak atau ke data coach. |
+| `slot_availability()` | Slot aktif beserta sisa kursinya, untuk form pendaftaran. Pendaftar belum boleh membaca tabel pendaftaran slot. |
+| `submit_registration(...)` | Mengajukan pendaftaran satu peserta. Menolak akun admin dan coach, paket yang tidak aktif, berkas yang bukan milik akun itu atau belum terunggah, nama peserta yang sama, dan pendaftaran keenam yang masih menunggu. |
+| `withdraw_registration(registration)` | Pendaftar membatalkan pendaftaran yang masih menunggu. |
+| `approve_registration(registration, slot, start_date, mark_paid)` | Khusus admin. Membuat murid beserta paketnya, menghubungkan akun pendaftar, mendaftarkan ke slot mulai tanggal yang dipilih, dan bisa menandai lunas bulan mulainya. Kalau slotnya penuh, semuanya batal. |
+| `link_registration(registration, student)` | Khusus admin. Menghubungkan akun pendaftar ke murid yang sudah ada. |
+| `reject_registration(registration, note)` | Khusus admin. |
 | `close_past_sessions()` | Harian pukul 00.10 WIB. Mengedaluwarsakan pengajuan yang sesi tujuannya sudah lewat, lalu menandai `missed` untuk anak yang tidak diabsen. |
 
 ### Akses data (Row Level Security)
@@ -173,24 +209,33 @@ Operasi yang rawan bentrok dibuat sebagai Postgres function dan dipanggil lewat 
 - **Orang tua:** hanya data anaknya sendiri. Untuk sesi lain hanya terlihat nama coach, waktu, dan sisa kursi, tanpa nama anak lain.
 - **Coach:** semua sesi beserta daftar nama muridnya. Tidak melihat kontak orang tua atau pembayaran.
 - **Admin:** semua data.
+- **Pendaftaran:** pendaftar hanya melihat pendaftarannya sendiri, termasuk foto dan bukti transfernya. Coach tidak melihat pendaftaran sama sekali.
+- **Paket dan biaya:** daftar paket, harga, dan biaya pendaftaran terbuka untuk siapa saja. Rekening dan link grup hanya untuk yang sudah login. Hanya admin yang bisa mengubahnya.
+- **Event:** semua yang login melihat event yang sedang tampil. Hanya admin yang melihat event tersembunyi atau yang sudah lewat, dan hanya admin yang bisa mengunggah gambar.
 
-Data anak yang disimpan dibuat minimal: nama dan gender saja. Tidak ada foto di versi pertama.
+Data murid (`students`) tetap minimal: nama, gender, dan paket. Data yang lebih lengkap, termasuk foto, alamat, dan kekhususan keadaan, hanya ada di pendaftaran dan hanya dibaca admin. Ini mengikuti form asli B-Splash, dan menggantikan keputusan awal "tanpa foto". Form pendaftaran meminta persetujuan penyimpanan data.
 
 ## 7. Halaman
 
 | Peran | Route | Isi |
 |---|---|---|
 | Umum | `/login`, `/invite/[token]` | Login Google, klaim undangan |
+| | `/daftar` | Link pendaftaran murid baru: rincian biaya, form, dan status pendaftaran |
+| | `/menunggu` | Akun yang belum terhubung: status pendaftaran, tombol daftar, dan cara minta undangan |
 | Orang tua | `/` | Daftar anak, sesi berikutnya, status bayar |
 | | `/anak/[id]` | Kartu QR, riwayat hadir |
 | | `/jadwal` | Pertemuan mendatang, tombol reschedule |
 | | `/reschedule/[bookingId]` | Pilih sesi pengganti |
+| | `/event/[id]` | Isi lengkap satu event |
 | Coach | `/coach` | Sesi mendatang, sesi hari ini ditandai |
 | | `/coach/sesi/[id]` | Daftar murid, scan, absen manual |
 | | `/admin/jadwal/[id]` | Halaman yang sama untuk admin, termasuk koreksi sesi yang sudah lewat |
 | | `/coach/jadwal` | Jadwal mingguan |
+| | `/coach/event/[id]` | Isi lengkap satu event |
 | Admin | `/admin` | Pengajuan menunggu, sesi hari ini, belum lunas |
 | | `/admin/reschedule` | Setujui atau tolak |
+| | `/admin/pendaftaran` | Link pendaftaran, pengaturan biaya, paket, dan rekening, lalu setujui, hubungkan, atau tolak pendaftaran |
+| | `/admin/event` | Tambah, ubah, sembunyikan, dan hapus event |
 | | `/admin/murid`, `/admin/coach` | Kelola data dan undangan |
 | | `/admin/jadwal` | Sesi per tanggal, pembatalan sesi |
 | | `/admin/slot` | Kelola slot mingguan |
@@ -304,8 +349,43 @@ Dua aturan dikoreksi setelah tahap 4 selesai:
 - **Satu sesi satu jam, mulai tepat di jam.** Database menolak slot atau sesi yang mulai di tengah jam atau berdurasi selain 60 menit. Form slot memilih jam dari daftar, dan semua jam tampil sebagai rentang seperti 09.00–10.00. Slot contoh pukul 09.30 digeser ke 09.00.
 - `npm run test:access` sekarang menguji 101 aturan.
 
+### Hasil fitur tambahan (30 November 2026)
+
+Dua fitur dari bagian 13 dikerjakan setelah koreksi aturan:
+
+- **Info event.** Admin mengelola event di `/admin/event`. Banner tampil di halaman awal orang tua dan coach. Kalau event lebih dari satu, banner ditata sebaris dan digeser ke samping supaya daftar anak atau sesi tidak terdorong ke bawah.
+- **Pendaftaran murid baru.** Link `/daftar` bisa dibuka tanpa login. Admin meninjau di `/admin/pendaftaran`, dan ringkasan admin menampilkan jumlah pendaftaran yang menunggu.
+- Data contoh sekarang berisi satu event. `npm run db:seed` juga mengembalikan akun demo "Akun Baru" ke keadaan tanpa peran, supaya alur pendaftaran bisa didemokan berulang.
+- `npm run test:access` sekarang menguji 153 aturan.
+- **Keluar akun sekarang memuat ulang halaman penuh.** Sebelumnya, kalau admin keluar lalu orang lain masuk di tab yang sama, isi halaman terakhir admin masih tersimpan tersembunyi di tab itu. Ini penting untuk perangkat yang dipakai bergantian.
+
+### Pendaftaran mengikuti form asli (30 November 2026)
+
+Setelah melihat poster alur dan Google Form pendaftaran B-Splash (kelas reguler, usia di atas 5 tahun), pendaftaran disesuaikan:
+
+- **Tiga paket** (Classic, Privat, Prestasi) dengan harga dari form asli, ditambah biaya pendaftaran awal. Harga, keterangan paket, rekening, catatan, dan link grup WhatsApp diubah admin dari menu Pendaftaran.
+- **Isian form** mengikuti form asli, termasuk foto peserta dan bukti transfer. Gambar diperkecil di browser sebelum diunggah, dan bukti transfer boleh berupa PDF.
+- **Persetujuan admin** menentukan mulai les (awal bulan depan atau sekarang) dan bisa menandai lunas bulan mulainya.
+- **Murid yang belum mulai** tidak ditagih untuk bulan sebelum mulainya, di halaman orang tua, halaman pembayaran, unduhan CSV, dan ringkasan admin.
+- **Rekening asli B-Splash tidak ditulis di kode atau data contoh.** Admin mengisinya sendiri, supaya aplikasi demo tidak meminta orang transfer ke rekening sungguhan.
+- `npm run test:access` sekarang menguji 182 aturan.
+
+Dua hal dijawab pemilik project di hari yang sama, lalu langsung disesuaikan:
+
+- **Kelompok umur** memakai tujuh pilihan form asli: A (PG, TK), B (SD kelas 1, 2), C (SD kelas 3, 4), D (SD kelas 5, 6), E (SMP, SMA), F (Dewasa), G (Privat keluarga). Daftarnya ada di `src/lib/registrations.ts`.
+- **Coach ditentukan admin.** Pendaftar memilih hari dan jam saja, dan sisa kursi yang tampil adalah jumlah dari semua coach di jam itu. Mengganti coach murid yang belum mulai les tidak memajukan tanggal mulainya.
+- `npm run test:access` sekarang menguji 185 aturan.
+
+Yang masih berupa tebakan atau belum ada:
+
+- Paket Privat dan Prestasi belum dijadwalkan otomatis.
+- Form untuk kelas usia 5 tahun ke bawah belum pernah dilihat.
+- Teks di luar pendaftaran masih menyebut "anak" dan "orang tua", padahal peserta bisa dewasa.
+
 Yang belum ada atau belum teruji:
 
+- Pendaftaran lewat login Google belum dicoba, karena provider Google belum diaktifkan. Alurnya diuji dengan akun demo.
+- Unggah gambar event diuji di browser laptop, belum dari HP.
 - Deploy ke Vercel dikerjakan pemilik project dan belum selesai saat catatan ini ditulis.
 - Pemasangan ke layar utama belum dicoba di HP sungguhan.
 - Tidak ada mode offline. Aplikasi tetap butuh internet.
@@ -354,34 +434,39 @@ Cek harga terbaru keduanya sebelum presentasi.
 10. Persetujuan orang tua untuk penyimpanan data anak.
 11. Apakah ada murid yang les lebih dari sekali seminggu?
 12. Kalau slot ditutup, sesi yang sudah terjadwal dibatalkan atau tetap jalan?
+13. Kelompok umur "G (Privat keluarga)": apakah itu berarti satu pendaftaran untuk beberapa anggota keluarga?
+14. Saat pindah jadwal, apakah orang tua boleh memilih coach, atau admin juga yang menentukan?
+15. Info event: siapa saja yang perlu melihatnya, dan apakah coach perlu event khusus coach?
+16. Paket Privat dan Prestasi: bagaimana jadwal dan kehadirannya dicatat sekarang?
+17. Kelas usia 5 tahun ke bawah: form dan paketnya seperti apa?
+18. Berapa lama foto dan bukti transfer perlu disimpan?
 
 ## 13. Catatan fitur tambahan
 
-Dicatat 30 November 2026. Belum masuk tahapan mana pun.
+Dicatat 30 November 2026 dan dikerjakan di hari yang sama. Hasilnya ada di bagian 9, alurnya di bagian 4.1 dan 4.7.
+
+Saat dicatat, beberapa pertanyaan belum dijawab. Jawaban di bawah adalah pilihan yang dipakai supaya fiturnya bisa dibuat. Semuanya masih perlu divalidasi B-Splash (bagian 12).
 
 ### Info event dan banner
 
-B-Splash bisa memasang informasi event di aplikasi, misalnya lomba renang, yang tampil seperti banner.
-
-Pertanyaan yang belum dijawab:
-
-- Siapa yang melihat banner: semua peran, atau hanya orang tua?
-- Isinya apa saja: judul, tanggal, gambar, link pendaftaran?
-- Apakah banner hilang sendiri setelah tanggal tertentu?
+| Pertanyaan | Yang dipakai |
+|---|---|
+| Siapa yang melihat banner? | Orang tua dan coach, di halaman awal masing-masing. |
+| Isinya apa saja? | Judul wajib. Tanggal, deskripsi, link, dan gambar opsional. |
+| Apakah banner hilang sendiri? | Ya, setelah tanggal "tampil sampai". Kalau dikosongkan, mengikuti tanggal event. Event tanpa tanggal tampil 30 hari. |
 
 ### Link registrasi murid baru
 
-Ada link pendaftaran murid baru di aplikasi, menggantikan Google Form yang dipakai sekarang.
-
-Arah yang sudah disepakati (30 November 2026):
+Arah yang disepakati sebelum dikerjakan:
 
 - Jalur undangan dari admin tetap dipakai untuk murid yang sudah terdaftar di B-Splash. Registrasi mandiri hanya untuk murid baru.
-- Registrasi mandiri tidak langsung membuat data murid. Pendaftaran disimpan di tabel tersendiri dengan status "menunggu", lalu admin menyetujui atau menolak. Persetujuan admin tetap perlu karena kapasitas slot dan pembayaran.
+- Registrasi mandiri tidak langsung membuat data murid. Pendaftaran disimpan di tabel tersendiri dengan status menunggu, lalu admin menyetujui atau menolak. Persetujuan admin tetap perlu karena kapasitas slot dan pembayaran.
 - Pendaftar login dengan Google dulu, baru mengisi form. Setelah disetujui, akunnya langsung terhubung ke data anak tanpa link undangan.
-- Halaman "akun belum terhubung" menjadi tempat mengisi pendaftaran dan melihat statusnya.
+- Halaman "akun belum terhubung" menampilkan status pendaftaran dan tombol ke form pendaftaran.
 - Saat meninjau, admin bisa memilih "hubungkan ke murid yang sudah ada" supaya anak tidak terdaftar dua kali. Aplikasi menandai pendaftaran yang nama atau nomor WA-nya mirip dengan data yang ada.
 
-Pertanyaan yang belum dijawab:
-
-- Data apa yang diisi pendaftar: nama anak, gender, nama dan nomor WA orang tua, pilihan jadwal?
-- Apakah pendaftar boleh memilih slot sendiri, atau admin yang menentukan?
+| Pertanyaan | Yang dipakai |
+|---|---|
+| Data apa yang diisi pendaftar? | Terjawab oleh form asli B-Splash: lihat "Pendaftaran mengikuti form asli" di bagian 9. |
+| Pendaftar memilih slot sendiri? | Pendaftar memilih hari dan jam yang masih punya kursi, sesuai poster alur B-Splash, atau memilih "minta dibantu admin". Coach ditentukan admin saat menyetujui. |
+| Satu form untuk beberapa anak? | Satu pendaftaran untuk satu peserta. Orang tua mengisi form lagi untuk peserta berikutnya, paling banyak 5 pendaftaran yang menunggu per akun. |

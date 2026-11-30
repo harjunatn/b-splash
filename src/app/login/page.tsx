@@ -1,4 +1,5 @@
 import type { Metadata } from "next";
+import Link from "next/link";
 import { redirect } from "next/navigation";
 import { Suspense } from "react";
 import {
@@ -58,7 +59,12 @@ async function LoginPanel({
       {demoEnabled ? <DemoLogin next={next} /> : null}
 
       <p className="text-sm text-muted-foreground">
-        Belum punya akses? Minta link undangan ke admin B-Splash.
+        Belum punya akses? Minta link undangan ke admin B-Splash. Untuk anak
+        yang belum pernah les,{" "}
+        <Link href="/daftar" className="font-semibold text-primary">
+          daftar murid baru
+        </Link>
+        .
       </p>
     </div>
   );

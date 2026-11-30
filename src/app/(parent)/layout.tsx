@@ -2,7 +2,7 @@ import type { ReactNode } from "react";
 import { AppShell } from "@/components/app-shell";
 
 const NAV = [
-  { href: "/", label: "Anak saya", also: ["/anak"] },
+  { href: "/", label: "Anak saya", also: ["/anak", "/event"] },
   { href: "/jadwal", label: "Jadwal", also: ["/reschedule"] },
 ];
 

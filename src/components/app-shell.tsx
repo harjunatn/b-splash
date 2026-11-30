@@ -5,9 +5,8 @@ import {
   NavTabsSkeleton,
   type NavItem,
 } from "@/components/nav-tabs";
-import { SubmitButton } from "@/components/submit-button";
+import { SignOutForm } from "@/components/auth/sign-out-form";
 import { Badge } from "@/components/ui/badge";
-import { signOut } from "@/lib/actions/auth";
 import { getCurrentUser } from "@/lib/auth";
 
 /**
@@ -63,11 +62,7 @@ async function UserMenu() {
       <span className="hidden truncate text-sm text-muted-foreground sm:inline">
         {user.fullName || user.email}
       </span>
-      <form action={signOut}>
-        <SubmitButton variant="outline" size="sm" pendingLabel="Keluar…">
-          Keluar
-        </SubmitButton>
-      </form>
+      <SignOutForm variant="outline" size="sm" />
     </div>
   );
 }

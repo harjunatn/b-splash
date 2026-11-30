@@ -6,12 +6,6 @@ import { inviteErrorCode } from "@/lib/messages";
 import { homeFor, safeNextPath } from "@/lib/routes";
 import { createClient } from "@/lib/supabase/server";
 
-export async function signOut() {
-  const supabase = await createClient();
-  await supabase.auth.signOut();
-  redirect("/login");
-}
-
 /** Login sebagai salah satu akun demo. Hanya aktif kalau diizinkan lewat env. */
 export async function demoLogin(formData: FormData) {
   if (!isDemoLoginEnabled()) redirect("/login?error=demo_disabled");

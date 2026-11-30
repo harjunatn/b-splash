@@ -7,6 +7,8 @@ import { supabasePublishableKey, supabaseUrl } from "@/lib/env";
 function isPublicPath(pathname: string): boolean {
   return (
     pathname === "/login" ||
+    // Link pendaftaran murid baru dibagikan ke calon orang tua murid.
+    pathname === "/daftar" ||
     pathname.startsWith("/auth/") ||
     pathname.startsWith("/invite/")
   );

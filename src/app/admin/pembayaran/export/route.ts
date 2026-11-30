@@ -7,6 +7,7 @@ import {
   monthRange,
   todayInJakarta,
 } from "@/lib/dates";
+import { hasStartedBy } from "@/lib/payments";
 import { createClient } from "@/lib/supabase/server";
 
 /** Unduhan CSV status pembayaran satu bulan. Hanya untuk admin. */
@@ -28,7 +29,7 @@ export async function GET(request: NextRequest) {
   const [students, payments] = await Promise.all([
     supabase
       .from("students")
-      .select("id, name")
+      .select("id, name, enrollments(start_date)")
       .eq("active", true)
       .order("name")
       .limit(1000),
@@ -49,13 +50,16 @@ export async function GET(request: NextRequest) {
 
   return csvResponse(`pembayaran-${month}.csv`, [
     ["Murid", "Status", "Ditandai lunas"],
-    ...students.data.map((student) => {
-      const date = paidAt.get(student.id);
-      return [
-        student.name,
-        paidAt.has(student.id) ? "Lunas" : "Belum lunas",
-        date ? formatDay(date) : "",
-      ];
-    }),
+    // Murid yang baru mulai setelah bulan ini belum ditagih untuk bulan ini.
+    ...students.data
+      .filter((student) => hasStartedBy(student.enrollments, range.to))
+      .map((student) => {
+        const date = paidAt.get(student.id);
+        return [
+          student.name,
+          paidAt.has(student.id) ? "Lunas" : "Belum lunas",
+          date ? formatDay(date) : "",
+        ];
+      }),
   ]);
 }

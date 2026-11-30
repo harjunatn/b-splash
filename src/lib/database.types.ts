@@ -181,6 +181,68 @@ export type Database = {
           },
         ]
       }
+      events: {
+        Row: {
+          body: string
+          created_at: string
+          created_by: string | null
+          ends_on: string | null
+          id: string
+          image_height: number | null
+          image_path: string | null
+          image_width: number | null
+          link_label: string | null
+          link_url: string | null
+          published: boolean
+          show_until: string
+          starts_on: string | null
+          title: string
+          updated_at: string
+        }
+        Insert: {
+          body?: string
+          created_at?: string
+          created_by?: string | null
+          ends_on?: string | null
+          id?: string
+          image_height?: number | null
+          image_path?: string | null
+          image_width?: number | null
+          link_label?: string | null
+          link_url?: string | null
+          published?: boolean
+          show_until: string
+          starts_on?: string | null
+          title: string
+          updated_at?: string
+        }
+        Update: {
+          body?: string
+          created_at?: string
+          created_by?: string | null
+          ends_on?: string | null
+          id?: string
+          image_height?: number | null
+          image_path?: string | null
+          image_width?: number | null
+          link_label?: string | null
+          link_url?: string | null
+          published?: boolean
+          show_until?: string
+          starts_on?: string | null
+          title?: string
+          updated_at?: string
+        }
+        Relationships: [
+          {
+            foreignKeyName: "events_created_by_fkey"
+            columns: ["created_by"]
+            isOneToOne: false
+            referencedRelation: "profiles"
+            referencedColumns: ["id"]
+          },
+        ]
+      }
       guardians: {
         Row: {
           created_at: string
@@ -308,6 +370,42 @@ export type Database = {
           },
         ]
       }
+      packages: {
+        Row: {
+          active: boolean
+          code: string
+          created_at: string
+          description: string
+          id: string
+          name: string
+          picks_slot: boolean
+          price: number
+          sort_order: number
+        }
+        Insert: {
+          active?: boolean
+          code: string
+          created_at?: string
+          description?: string
+          id?: string
+          name: string
+          picks_slot?: boolean
+          price: number
+          sort_order?: number
+        }
+        Update: {
+          active?: boolean
+          code?: string
+          created_at?: string
+          description?: string
+          id?: string
+          name?: string
+          picks_slot?: boolean
+          price?: number
+          sort_order?: number
+        }
+        Relationships: []
+      }
       payments: {
         Row: {
           created_at: string
@@ -385,6 +483,158 @@ export type Database = {
           updated_at?: string
         }
         Relationships: []
+      }
+      registration_settings: {
+        Row: {
+          bank_account: string
+          id: boolean
+          jersey_chart_url: string | null
+          notes: string
+          registration_fee: number
+          updated_at: string
+          whatsapp_group_url: string | null
+        }
+        Insert: {
+          bank_account?: string
+          id?: boolean
+          jersey_chart_url?: string | null
+          notes?: string
+          registration_fee?: number
+          updated_at?: string
+          whatsapp_group_url?: string | null
+        }
+        Update: {
+          bank_account?: string
+          id?: boolean
+          jersey_chart_url?: string | null
+          notes?: string
+          registration_fee?: number
+          updated_at?: string
+          whatsapp_group_url?: string | null
+        }
+        Relationships: []
+      }
+      registrations: {
+        Row: {
+          age_group: string | null
+          birth_date: string | null
+          child_gender: Database["public"]["Enums"]["gender"]
+          child_name: string
+          created_at: string
+          decided_at: string | null
+          decided_by: string | null
+          decision_note: string | null
+          goal: string | null
+          id: string
+          jersey_size: string | null
+          linked_existing: boolean
+          note: string | null
+          occupation: string | null
+          package_id: string | null
+          parent_address: string | null
+          parent_name: string
+          parent_phone: string
+          payment_proof_path: string | null
+          photo_path: string | null
+          preferred_day_of_week: number | null
+          preferred_start_time: string | null
+          profile_id: string
+          schedule_request: string | null
+          special_needs: string | null
+          status: Database["public"]["Enums"]["registration_status"]
+          student_id: string | null
+          water_experience: string | null
+        }
+        Insert: {
+          age_group?: string | null
+          birth_date?: string | null
+          child_gender: Database["public"]["Enums"]["gender"]
+          child_name: string
+          created_at?: string
+          decided_at?: string | null
+          decided_by?: string | null
+          decision_note?: string | null
+          goal?: string | null
+          id?: string
+          jersey_size?: string | null
+          linked_existing?: boolean
+          note?: string | null
+          occupation?: string | null
+          package_id?: string | null
+          parent_address?: string | null
+          parent_name: string
+          parent_phone: string
+          payment_proof_path?: string | null
+          photo_path?: string | null
+          preferred_day_of_week?: number | null
+          preferred_start_time?: string | null
+          profile_id: string
+          schedule_request?: string | null
+          special_needs?: string | null
+          status?: Database["public"]["Enums"]["registration_status"]
+          student_id?: string | null
+          water_experience?: string | null
+        }
+        Update: {
+          age_group?: string | null
+          birth_date?: string | null
+          child_gender?: Database["public"]["Enums"]["gender"]
+          child_name?: string
+          created_at?: string
+          decided_at?: string | null
+          decided_by?: string | null
+          decision_note?: string | null
+          goal?: string | null
+          id?: string
+          jersey_size?: string | null
+          linked_existing?: boolean
+          note?: string | null
+          occupation?: string | null
+          package_id?: string | null
+          parent_address?: string | null
+          parent_name?: string
+          parent_phone?: string
+          payment_proof_path?: string | null
+          photo_path?: string | null
+          preferred_day_of_week?: number | null
+          preferred_start_time?: string | null
+          profile_id?: string
+          schedule_request?: string | null
+          special_needs?: string | null
+          status?: Database["public"]["Enums"]["registration_status"]
+          student_id?: string | null
+          water_experience?: string | null
+        }
+        Relationships: [
+          {
+            foreignKeyName: "registrations_decided_by_fkey"
+            columns: ["decided_by"]
+            isOneToOne: false
+            referencedRelation: "profiles"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "registrations_package_id_fkey"
+            columns: ["package_id"]
+            isOneToOne: false
+            referencedRelation: "packages"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "registrations_profile_id_fkey"
+            columns: ["profile_id"]
+            isOneToOne: false
+            referencedRelation: "profiles"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "registrations_student_id_fkey"
+            columns: ["student_id"]
+            isOneToOne: false
+            referencedRelation: "students"
+            referencedColumns: ["id"]
+          },
+        ]
       }
       reschedule_requests: {
         Row: {
@@ -576,6 +826,7 @@ export type Database = {
           gender: Database["public"]["Enums"]["gender"]
           id: string
           name: string
+          package_id: string | null
           qr_token: string
         }
         Insert: {
@@ -584,6 +835,7 @@ export type Database = {
           gender: Database["public"]["Enums"]["gender"]
           id?: string
           name: string
+          package_id?: string | null
           qr_token?: string
         }
         Update: {
@@ -592,15 +844,33 @@ export type Database = {
           gender?: Database["public"]["Enums"]["gender"]
           id?: string
           name?: string
+          package_id?: string | null
           qr_token?: string
         }
-        Relationships: []
+        Relationships: [
+          {
+            foreignKeyName: "students_package_id_fkey"
+            columns: ["package_id"]
+            isOneToOne: false
+            referencedRelation: "packages"
+            referencedColumns: ["id"]
+          },
+        ]
       }
     }
     Views: {
       [_ in never]: never
     }
     Functions: {
+      approve_registration: {
+        Args: {
+          p_mark_paid?: boolean
+          p_registration_id: string
+          p_slot_id?: string
+          p_start_date?: string
+        }
+        Returns: string
+      }
       attendance_recap: {
         Args: { p_from: string; p_to: string }
         Returns: {
@@ -645,6 +915,10 @@ export type Database = {
           student_names: string[]
         }[]
       }
+      link_registration: {
+        Args: { p_registration_id: string; p_student_id: string }
+        Returns: undefined
+      }
       refresh_schedule: {
         Args: never
         Returns: {
@@ -655,6 +929,10 @@ export type Database = {
       }
       regenerate_qr_token: {
         Args: { p_student_id: string }
+        Returns: undefined
+      }
+      reject_registration: {
+        Args: { p_note?: string; p_registration_id: string }
         Returns: undefined
       }
       request_reschedule: {
@@ -676,7 +954,46 @@ export type Database = {
         Args: { p_slot_id: string; p_student_id: string }
         Returns: undefined
       }
+      slot_availability: {
+        Args: never
+        Returns: {
+          coach_gender: Database["public"]["Enums"]["gender"]
+          coach_name: string
+          day_of_week: number
+          seats_left: number
+          slot_id: string
+          start_time: string
+        }[]
+      }
+      submit_registration: {
+        Args: {
+          p_age_group: string
+          p_birth_date?: string
+          p_child_gender: Database["public"]["Enums"]["gender"]
+          p_child_name: string
+          p_goal?: string
+          p_jersey_size?: string
+          p_note?: string
+          p_occupation: string
+          p_package_id: string
+          p_parent_address: string
+          p_parent_name: string
+          p_parent_phone: string
+          p_payment_proof_path: string
+          p_photo_path: string
+          p_preferred_day?: number
+          p_preferred_time?: string
+          p_schedule_request?: string
+          p_special_needs?: string
+          p_water_experience?: string
+        }
+        Returns: string
+      }
       undo_check_in: { Args: { p_booking_id: string }; Returns: undefined }
+      withdraw_registration: {
+        Args: { p_registration_id: string }
+        Returns: undefined
+      }
       withdraw_reschedule: {
         Args: { p_request_id: string }
         Returns: undefined
@@ -694,6 +1011,7 @@ export type Database = {
       check_in_method: "qr" | "manual"
       gender: "male" | "female"
       payment_status: "paid" | "unpaid"
+      registration_status: "pending" | "approved" | "rejected" | "withdrawn"
       reschedule_status:
         | "pending"
         | "approved"
@@ -844,6 +1162,7 @@ export const Constants = {
       check_in_method: ["qr", "manual"],
       gender: ["male", "female"],
       payment_status: ["paid", "unpaid"],
+      registration_status: ["pending", "approved", "rejected", "withdrawn"],
       reschedule_status: [
         "pending",
         "approved",

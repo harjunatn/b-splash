@@ -65,7 +65,7 @@ async function StudentManager({ searchParams }: Pick<Props, "searchParams">) {
   let studentsQuery = supabase
     .from("students")
     .select(
-      "id, name, gender, active, enrollments(slot_id), guardians(profile_id)",
+      "id, name, gender, active, packages(name), enrollments(slot_id), guardians(profile_id)",
     )
     .is("enrollments.end_date", null)
     .order("name")
@@ -208,6 +208,9 @@ async function StudentManager({ searchParams }: Pick<Props, "searchParams">) {
                       <Badge variant="outline">
                         {genderLabel(student.gender)}
                       </Badge>
+                      {student.packages ? (
+                        <Badge variant="secondary">{student.packages.name}</Badge>
+                      ) : null}
                       {student.active ? null : (
                         <Badge variant="destructive">Nonaktif</Badge>
                       )}
@@ -270,8 +273,9 @@ async function StudentManager({ searchParams }: Pick<Props, "searchParams">) {
                             </FormSubmit>
                           </div>
                           <p className="text-xs text-muted-foreground">
-                            Coach bebas dipilih. Perubahan berlaku mulai hari
-                            ini.
+                            Slot menentukan coach-nya. Perubahan berlaku mulai
+                            hari ini, atau mulai tanggal mulai les kalau murid
+                            belum mulai.
                           </p>
                         </ActionForm>
                       </ManageSection>

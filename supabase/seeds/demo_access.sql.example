@@ -82,6 +82,19 @@ values
   ('d0000000-0000-4000-8000-000000000003', md5('bsplash:student:Alya')::uuid)
 on conflict do nothing;
 
+-- "Akun Baru" dikembalikan ke keadaan awal, supaya alur undangan dan
+-- pendaftaran murid baru bisa didemokan lagi setelah seed dijalankan ulang.
+update public.profiles set role = null, phone = null
+where id = 'd0000000-0000-4000-8000-000000000004';
+delete from public.guardians
+where profile_id = 'd0000000-0000-4000-8000-000000000004';
+update public.coaches set profile_id = null
+where profile_id = 'd0000000-0000-4000-8000-000000000004';
+delete from public.registrations
+where profile_id = 'd0000000-0000-4000-8000-000000000004';
+update public.invites set claimed_by = null, claimed_at = null
+where claimed_by = 'd0000000-0000-4000-8000-000000000004';
+
 -- 3. Undangan contoh. Link-nya: <alamat app>/invite/<token>
 insert into public.invites (id, token, role, coach_id, recipient_name, expires_at)
 values

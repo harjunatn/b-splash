@@ -11,6 +11,7 @@ import { Badge } from "@/components/ui/badge";
 import { requireRole } from "@/lib/auth";
 import { monthRange, todayInJakarta } from "@/lib/dates";
 import { roleLabel } from "@/lib/format";
+import { hasStartedBy } from "@/lib/payments";
 import { createClient } from "@/lib/supabase/server";
 
 export const metadata: Metadata = { title: "Ringkasan" };
@@ -47,8 +48,10 @@ async function AdminOverview() {
     students,
     slots,
     pendingRequests,
+    pendingRegistrations,
     todaySessions,
     paidThisMonth,
+    billable,
     invites,
   ] = await Promise.all([
     countActive("coaches"),
@@ -56,6 +59,10 @@ async function AdminOverview() {
     countActive("slots"),
     supabase
       .from("reschedule_requests")
+      .select("id", { count: "exact", head: true })
+      .eq("status", "pending"),
+    supabase
+      .from("registrations")
       .select("id", { count: "exact", head: true })
       .eq("status", "pending"),
     supabase
@@ -68,6 +75,13 @@ async function AdminOverview() {
       .select("id", { count: "exact", head: true })
       .eq("period", month.from)
       .eq("status", "paid"),
+    // Untuk menghitung siapa yang ditagih bulan ini: murid yang baru mulai
+    // bulan depan belum termasuk.
+    supabase
+      .from("students")
+      .select("id, enrollments(start_date)")
+      .eq("active", true)
+      .limit(1000),
     supabase
       .from("invites")
       .select("id, role, recipient_name")
@@ -82,8 +96,23 @@ async function AdminOverview() {
     { label: "Slot mingguan", value: slots.count, color: "text-bs-green" },
   ];
 
-  const waiting = pendingRequests.count ?? 0;
-  const unpaid = Math.max(0, (students.count ?? 0) - (paidThisMonth.count ?? 0));
+  // Hal yang menunggu keputusan admin, tampil paling atas.
+  const waiting = [
+    {
+      href: "/admin/reschedule",
+      count: pendingRequests.count ?? 0,
+      label: "pengajuan pindah jadwal menunggu keputusan",
+    },
+    {
+      href: "/admin/pendaftaran",
+      count: pendingRegistrations.count ?? 0,
+      label: "pendaftaran murid baru menunggu keputusan",
+    },
+  ].filter((item) => item.count > 0);
+  const billedCount = (billable.data ?? []).filter((student) =>
+    hasStartedBy(student.enrollments, month.to),
+  ).length;
+  const unpaid = Math.max(0, billedCount - (paidThisMonth.count ?? 0));
   const shortcuts = [
     {
       href: "/admin/jadwal",
@@ -99,14 +128,22 @@ async function AdminOverview() {
 
   return (
     <div className="space-y-6">
-      {waiting > 0 ? (
-        <Link
-          href="/admin/reschedule"
-          className="flex items-center justify-between gap-3 rounded-2xl bg-bs-yellow px-4 py-3 font-semibold text-bs-ink"
-        >
-          <span>{waiting} pengajuan pindah jadwal menunggu keputusan</span>
-          <span aria-hidden="true">→</span>
-        </Link>
+      {waiting.length > 0 ? (
+        <ul className="grid gap-2">
+          {waiting.map((item) => (
+            <li key={item.href}>
+              <Link
+                href={item.href}
+                className="flex items-center justify-between gap-3 rounded-2xl bg-bs-yellow px-4 py-3 font-semibold text-bs-ink"
+              >
+                <span>
+                  {item.count} {item.label}
+                </span>
+                <span aria-hidden="true">→</span>
+              </Link>
+            </li>
+          ))}
+        </ul>
       ) : null}
 
       <dl className="grid grid-cols-3 gap-3">

@@ -17,6 +17,7 @@ import {
   monthRange,
   todayInJakarta,
 } from "@/lib/dates";
+import { hasStartedBy } from "@/lib/payments";
 import { createClient } from "@/lib/supabase/server";
 import { cn } from "@/lib/utils";
 
@@ -59,7 +60,7 @@ async function PaymentList({ searchParams }: Pick<Props, "searchParams">) {
   const [students, payments] = await Promise.all([
     supabase
       .from("students")
-      .select("id, name")
+      .select("id, name, enrollments(start_date)")
       .eq("active", true)
       .order("name")
       .limit(1000),
@@ -80,7 +81,12 @@ async function PaymentList({ searchParams }: Pick<Props, "searchParams">) {
       .filter((payment) => payment.status === "paid")
       .map((payment) => [payment.student_id, payment.paid_at]),
   );
-  const rows = students.data.map((student) => ({
+  // Murid yang baru mulai setelah bulan ini belum ditagih untuk bulan ini.
+  const started = students.data.filter((student) =>
+    hasStartedBy(student.enrollments, range.to),
+  );
+  const notStarted = students.data.length - started.length;
+  const rows = started.map((student) => ({
     ...student,
     paid: paidAt.has(student.id),
     paidAt: paidAt.get(student.id) ?? null,
@@ -115,10 +121,18 @@ async function PaymentList({ searchParams }: Pick<Props, "searchParams">) {
       </nav>
 
       <div className="flex flex-wrap items-center justify-between gap-3">
-        <p className="font-semibold">
-          {paidCount} lunas, {rows.length - paidCount} belum, dari {rows.length}{" "}
-          murid aktif
-        </p>
+        <div>
+          <p className="font-semibold">
+            {paidCount} lunas, {rows.length - paidCount} belum, dari{" "}
+            {rows.length} murid aktif
+          </p>
+          {notStarted > 0 ? (
+            <p className="text-sm text-muted-foreground">
+              {notStarted} murid baru mulai setelah bulan ini, jadi belum
+              ditagih.
+            </p>
+          ) : null}
+        </div>
         <a
           href={`/admin/pembayaran/export?bulan=${month}`}
           className={buttonVariants({ variant: "outline", size: "sm" })}

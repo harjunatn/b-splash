@@ -8,9 +8,10 @@ import {
 } from "@/components/auth/auth-card";
 import { DemoLogin } from "@/components/auth/demo-login";
 import { GoogleSignInButton } from "@/components/auth/google-sign-in-button";
+import { SignOutForm } from "@/components/auth/sign-out-form";
 import { SubmitButton } from "@/components/submit-button";
 import { buttonVariants } from "@/components/ui/button";
-import { acceptInvite, signOut } from "@/lib/actions/auth";
+import { acceptInvite } from "@/lib/actions/auth";
 import { getCurrentUser } from "@/lib/auth";
 import { isGoogleLoginEnabled } from "@/lib/auth-settings";
 import { isDemoLoginEnabled } from "@/lib/demo";
@@ -106,11 +107,7 @@ async function InvitePanel({ params, searchParams }: InviteProps) {
             Akun {user.email} sudah terdaftar dengan peran lain. Keluar dulu,
             lalu buka lagi link ini dengan akun yang berbeda.
           </Notice>
-          <form action={signOut}>
-            <SubmitButton variant="outline" className="h-11 w-full">
-              Keluar
-            </SubmitButton>
-          </form>
+          <SignOutForm variant="outline" className="h-11 w-full" />
         </div>
       ) : (
         <div className="space-y-3">
@@ -131,11 +128,9 @@ async function InvitePanel({ params, searchParams }: InviteProps) {
               Terima undangan
             </SubmitButton>
           </form>
-          <form action={signOut}>
-            <SubmitButton variant="ghost" className="w-full">
-              Bukan akun ini? Keluar
-            </SubmitButton>
-          </form>
+          <SignOutForm variant="ghost" className="w-full">
+            Bukan akun ini? Keluar
+          </SignOutForm>
         </div>
       )}
     </div>
